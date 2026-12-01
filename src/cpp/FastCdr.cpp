@@ -791,6 +791,13 @@ FastCdr& FastCdr::deserialize_string_sequence(
         set_state(state_before_error);
         ex.raise();
     }
+    catch (...)
+    {
+        delete [] sequence_t;
+        sequence_t = NULL;
+        set_state(state_before_error);
+        throw;
+    }
 
     num_elements = sequence_length;
     return *this;
@@ -817,6 +824,13 @@ FastCdr& FastCdr::deserialize_wstring_sequence(
         sequence_t = NULL;
         set_state(state_before_error);
         ex.raise();
+    }
+    catch (...)
+    {
+        delete [] sequence_t;
+        sequence_t = NULL;
+        set_state(state_before_error);
+        throw;
     }
 
     num_elements = sequence_length;

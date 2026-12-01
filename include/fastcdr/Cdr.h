@@ -472,6 +472,11 @@ public:
             swap_bytes_ = aux_swap;
             ex.raise();
         }
+        catch (...)
+        {
+            swap_bytes_ = aux_swap;
+            throw;
+        }
 
         return *this;
     }
@@ -844,6 +849,11 @@ public:
             set_state(dheader_state);
             ex.raise();
         }
+        catch (...)
+        {
+            set_state(dheader_state);
+            throw;
+        }
 
         set_xcdrv2_dheader(dheader_state);
 
@@ -873,6 +883,11 @@ public:
         {
             set_state(state_before_error);
             ex.raise();
+        }
+        catch (...)
+        {
+            set_state(state_before_error);
+            throw;
         }
 
         if (CdrVersion::XCDRv2 == cdr_version_)
@@ -924,6 +939,11 @@ public:
             set_state(dheader_state);
             ex.raise();
         }
+        catch (...)
+        {
+            set_state(dheader_state);
+            throw;
+        }
 
         set_xcdrv2_dheader(dheader_state);
 
@@ -957,6 +977,11 @@ public:
         {
             set_state(state_);
             ex.raise();
+        }
+        catch (...)
+        {
+            set_state(state_);
+            throw;
         }
 
         return *this;
@@ -1048,6 +1073,11 @@ public:
         {
             swap_bytes_ = aux_swap;
             ex.raise();
+        }
+        catch (...)
+        {
+            swap_bytes_ = aux_swap;
+            throw;
         }
 
         return *this;
@@ -1356,6 +1386,11 @@ public:
             swap_bytes_ = aux_swap;
             ex.raise();
         }
+        catch (...)
+        {
+            swap_bytes_ = aux_swap;
+            throw;
+        }
 
         return *this;
     }
@@ -1402,6 +1437,11 @@ public:
             set_state(dheader_state);
             ex.raise();
         }
+        catch (...)
+        {
+            set_state(dheader_state);
+            throw;
+        }
 
         set_xcdrv2_dheader(dheader_state);
 
@@ -1433,6 +1473,11 @@ public:
         {
             set_state(state_before_error);
             ex.raise();
+        }
+        catch (...)
+        {
+            set_state(state_before_error);
+            throw;
         }
 
         if (CdrVersion::XCDRv2 == cdr_version_)
@@ -1470,6 +1515,11 @@ public:
         {
             swap_bytes_ = aux_swap;
             ex.raise();
+        }
+        catch (...)
+        {
+            swap_bytes_ = aux_swap;
+            throw;
         }
 
         return *this;
@@ -1519,6 +1569,11 @@ public:
         {
             swap_bytes_ = aux_swap;
             ex.raise();
+        }
+        catch (...)
+        {
+            swap_bytes_ = aux_swap;
+            throw;
         }
 
         return *this;
@@ -2073,6 +2128,11 @@ public:
                 set_state(state_before_error);
                 ex.raise();
             }
+            catch (...)
+            {
+                set_state(state_before_error);
+                throw;
+            }
 
             if (last_offset - offset_ != 0)
             {
@@ -2148,6 +2208,11 @@ public:
                     set_state(state_before_error);
                     ex.raise();
                 }
+                catch (...)
+                {
+                    set_state(state_before_error);
+                    throw;
+                }
             }
 
             if (last_offset - offset_ != 0)
@@ -2182,6 +2247,11 @@ public:
             {
                 set_state(state_before_error);
                 ex.raise();
+            }
+            catch (...)
+            {
+                set_state(state_before_error);
+                throw;
             }
         }
 
@@ -2226,6 +2296,11 @@ public:
         {
             set_state(state_before_error);
             ex.raise();
+        }
+        catch (...)
+        {
+            set_state(state_before_error);
+            throw;
         }
 
         return *this;
@@ -2333,6 +2408,11 @@ public:
             set_state(state_before_error);
             ex.raise();
         }
+        catch (...)
+        {
+            set_state(state_before_error);
+            throw;
+        }
 
         return *this;
     }
@@ -2429,6 +2509,11 @@ public:
                 set_state(state_before_error);
                 ex.raise();
             }
+            catch (...)
+            {
+                set_state(state_before_error);
+                throw;
+            }
 
             // The elements kept must fit in the DHEADER, and must fill it exactly when none is discarded. Discarded
             // elements are skipped using the DHEADER.
@@ -2511,6 +2596,11 @@ public:
                 set_state(state_before_error);
                 ex.raise();
             }
+            catch (...)
+            {
+                set_state(state_before_error);
+                throw;
+            }
         }
 
         return *this;
@@ -2576,6 +2666,11 @@ public:
                 set_state(state_before_error);
                 ex.raise();
             }
+            catch (...)
+            {
+                set_state(state_before_error);
+                throw;
+            }
 
             if (last_offset - offset_ != 0)
             {
@@ -2604,6 +2699,11 @@ public:
             {
                 set_state(state_before_error);
                 ex.raise();
+            }
+            catch (...)
+            {
+                set_state(state_before_error);
+                throw;
             }
         }
 
@@ -2645,6 +2745,11 @@ public:
         {
             set_state(state_);
             ex.raise();
+        }
+        catch (...)
+        {
+            set_state(state_);
+            throw;
         }
 
         map_t = std::move(map);
@@ -2740,6 +2845,11 @@ public:
                 set_state(state_before_error);
                 ex.raise();
             }
+            catch (...)
+            {
+                set_state(state_before_error);
+                throw;
+            }
 
             // The entries kept must fit in the DHEADER, and must fill it exactly when none is discarded. Discarded
             // entries are skipped using the DHEADER.
@@ -2815,6 +2925,11 @@ public:
             {
                 set_state(state_before_error);
                 ex.raise();
+            }
+            catch (...)
+            {
+                set_state(state_before_error);
+                throw;
             }
         }
 
@@ -2908,6 +3023,11 @@ public:
         {
             set_state(state_before_error);
             ex.raise();
+        }
+        catch (...)
+        {
+            set_state(state_before_error);
+            throw;
         }
 
         map_t = std::move(map);
@@ -3012,6 +3132,11 @@ public:
         {
             swap_bytes_ = aux_swap;
             ex.raise();
+        }
+        catch (...)
+        {
+            swap_bytes_ = aux_swap;
+            throw;
         }
 
         return *this;
@@ -3259,6 +3384,11 @@ public:
                 set_state(state_before_error);
                 ex.raise();
             }
+            catch (...)
+            {
+                set_state(state_before_error);
+                throw;
+            }
 
             if (offset_ != last_offset)
             {
@@ -3303,6 +3433,11 @@ public:
         {
             swap_bytes_ = aux_swap;
             ex.raise();
+        }
+        catch (...)
+        {
+            swap_bytes_ = aux_swap;
+            throw;
         }
 
         return *this;
@@ -3398,6 +3533,13 @@ public:
                 set_state(state_before_error);
                 ex.raise();
             }
+            catch (...)
+            {
+                std::free(sequence_t);
+                sequence_t = NULL;
+                set_state(state_before_error);
+                throw;
+            }
         }
         else
         {
@@ -3421,6 +3563,13 @@ public:
                 sequence_t = NULL;
                 set_state(state_before_error);
                 ex.raise();
+            }
+            catch (...)
+            {
+                std::free(sequence_t);
+                sequence_t = NULL;
+                set_state(state_before_error);
+                throw;
             }
         }
 
@@ -3460,6 +3609,13 @@ public:
             set_state(state_before_error);
             ex.raise();
         }
+        catch (...)
+        {
+            std::free(sequence_t);
+            sequence_t = NULL;
+            set_state(state_before_error);
+            throw;
+        }
 
         num_elements = sequence_length;
         return *this;
@@ -3494,6 +3650,11 @@ public:
         {
             swap_bytes_ = aux_swap;
             ex.raise();
+        }
+        catch (...)
+        {
+            swap_bytes_ = aux_swap;
+            throw;
         }
 
         return *this;

@@ -993,7 +993,7 @@ public:
         catch (...)
         {
             set_state(state_before_error);
-            throw;
+            throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
         }
 
         return *this;
@@ -1312,7 +1312,7 @@ public:
         catch (...)
         {
             set_state(state_before_error);
-            throw;
+            throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
         }
 
         return *this;
@@ -1681,7 +1681,7 @@ public:
         catch (...)
         {
             set_state(state_before_error);
-            throw;
+            throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
         }
 
         return *this;
@@ -2045,7 +2045,7 @@ public:
             std::free(sequence_t);
             sequence_t = NULL;
             set_state(state_before_error);
-            throw;
+            throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
         }
 
         num_elements = sequence_length;

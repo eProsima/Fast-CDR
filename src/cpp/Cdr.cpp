@@ -315,7 +315,7 @@ Cdr& Cdr::read_encapsulation()
     catch (...)
     {
         set_state(state_before_error);
-        throw;
+        throw NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
     }
 
     reset_alignment();
@@ -352,7 +352,7 @@ Cdr& Cdr::serialize_encapsulation()
     catch (...)
     {
         set_state(state_before_error);
-        throw;
+        throw NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
     }
 
     try
@@ -370,7 +370,7 @@ Cdr& Cdr::serialize_encapsulation()
     catch (...)
     {
         set_state(state_before_error);
-        throw;
+        throw NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
     }
 
     reset_alignment();
@@ -2845,7 +2845,7 @@ Cdr& Cdr::deserialize_string_sequence(
         {
             delete [] sequence_t;
             sequence_t = nullptr;
-            throw;
+            throw NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
         }
     }
     else
@@ -2871,7 +2871,7 @@ Cdr& Cdr::deserialize_string_sequence(
             delete [] sequence_t;
             sequence_t = nullptr;
             set_state(state_before_error);
-            throw;
+            throw NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
         }
     }
 
@@ -2921,7 +2921,7 @@ Cdr& Cdr::deserialize_wstring_sequence(
         {
             delete [] sequence_t;
             sequence_t = nullptr;
-            throw;
+            throw NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
         }
     }
     else
@@ -2947,7 +2947,7 @@ Cdr& Cdr::deserialize_wstring_sequence(
             delete [] sequence_t;
             sequence_t = nullptr;
             set_state(state_before_error);
-            throw;
+            throw NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
         }
     }
 

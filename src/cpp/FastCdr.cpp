@@ -793,15 +793,6 @@ FastCdr& FastCdr::deserialize_string_sequence(
         set_state(state_before_error);
         ex.raise();
     }
-    catch (const std::exception& e)
-    {
-        delete [] sequence_t;
-        sequence_t = NULL;
-        set_state(state_before_error);
-        std::string message("Unexpected exception while accessing the buffer stream: ");
-        message += e.what();
-        throw NotEnoughMemoryException(message.c_str());
-    }
     catch (...)
     {
         delete [] sequence_t;
@@ -837,15 +828,6 @@ FastCdr& FastCdr::deserialize_wstring_sequence(
         sequence_t = NULL;
         set_state(state_before_error);
         ex.raise();
-    }
-    catch (const std::exception& e)
-    {
-        delete [] sequence_t;
-        sequence_t = NULL;
-        set_state(state_before_error);
-        std::string message("Unexpected exception while accessing the buffer stream: ");
-        message += e.what();
-        throw NotEnoughMemoryException(message.c_str());
     }
     catch (...)
     {

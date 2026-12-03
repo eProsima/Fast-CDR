@@ -312,13 +312,6 @@ Cdr& Cdr::read_encapsulation()
         set_state(state_before_error);
         ex.raise();
     }
-    catch (const std::exception& e)
-    {
-        set_state(state_before_error);
-        std::string message("Unexpected exception while accessing the buffer stream: ");
-        message += e.what();
-        throw NotEnoughMemoryException(message.c_str());
-    }
     catch (...)
     {
         set_state(state_before_error);
@@ -356,13 +349,6 @@ Cdr& Cdr::serialize_encapsulation()
         set_state(state_before_error);
         ex.raise();
     }
-    catch (const std::exception& e)
-    {
-        set_state(state_before_error);
-        std::string message("Unexpected exception while accessing the buffer stream: ");
-        message += e.what();
-        throw NotEnoughMemoryException(message.c_str());
-    }
     catch (...)
     {
         set_state(state_before_error);
@@ -380,13 +366,6 @@ Cdr& Cdr::serialize_encapsulation()
     {
         set_state(state_before_error);
         ex.raise();
-    }
-    catch (const std::exception& e)
-    {
-        set_state(state_before_error);
-        std::string message("Unexpected exception while accessing the buffer stream: ");
-        message += e.what();
-        throw NotEnoughMemoryException(message.c_str());
     }
     catch (...)
     {
@@ -2864,14 +2843,6 @@ Cdr& Cdr::deserialize_string_sequence(
             sequence_t = nullptr;
             ex.raise();
         }
-        catch (const std::exception& e)
-        {
-            delete [] sequence_t;
-            sequence_t = nullptr;
-            std::string message("Unexpected exception while accessing the buffer stream: ");
-            message += e.what();
-            throw NotEnoughMemoryException(message.c_str());
-        }
         catch (...)
         {
             delete [] sequence_t;
@@ -2898,15 +2869,6 @@ Cdr& Cdr::deserialize_string_sequence(
             sequence_t = nullptr;
             set_state(state_before_error);
             ex.raise();
-        }
-        catch (const std::exception& e)
-        {
-            delete [] sequence_t;
-            sequence_t = nullptr;
-            set_state(state_before_error);
-            std::string message("Unexpected exception while accessing the buffer stream: ");
-            message += e.what();
-            throw NotEnoughMemoryException(message.c_str());
         }
         catch (...)
         {
@@ -2961,14 +2923,6 @@ Cdr& Cdr::deserialize_wstring_sequence(
             sequence_t = nullptr;
             ex.raise();
         }
-        catch (const std::exception& e)
-        {
-            delete [] sequence_t;
-            sequence_t = nullptr;
-            std::string message("Unexpected exception while accessing the buffer stream: ");
-            message += e.what();
-            throw NotEnoughMemoryException(message.c_str());
-        }
         catch (...)
         {
             delete [] sequence_t;
@@ -2995,15 +2949,6 @@ Cdr& Cdr::deserialize_wstring_sequence(
             sequence_t = nullptr;
             set_state(state_before_error);
             ex.raise();
-        }
-        catch (const std::exception& e)
-        {
-            delete [] sequence_t;
-            sequence_t = nullptr;
-            set_state(state_before_error);
-            std::string message("Unexpected exception while accessing the buffer stream: ");
-            message += e.what();
-            throw NotEnoughMemoryException(message.c_str());
         }
         catch (...)
         {

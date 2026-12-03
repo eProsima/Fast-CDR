@@ -2840,6 +2840,8 @@ Cdr& Cdr::deserialize_string_sequence(
 
         deserialize_framing(sequence_length);
 
+        sequence_t = nullptr;
+
         try
         {
             sequence_t = new std::string[sequence_length];
@@ -2882,6 +2884,8 @@ Cdr& Cdr::deserialize_string_sequence(
         state state_before_error(*this);
 
         deserialize_framing(sequence_length);
+
+        sequence_t = nullptr;
 
         try
         {
@@ -2933,6 +2937,8 @@ Cdr& Cdr::deserialize_wstring_sequence(
 
         deserialize_framing(sequence_length);
 
+        sequence_t = nullptr;
+
         try
         {
             sequence_t = new std::wstring[sequence_length];
@@ -2975,6 +2981,8 @@ Cdr& Cdr::deserialize_wstring_sequence(
         state state_before_error(*this);
 
         deserialize_framing(sequence_length);
+
+        sequence_t = nullptr;
 
         try
         {

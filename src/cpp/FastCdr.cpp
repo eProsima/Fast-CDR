@@ -779,6 +779,8 @@ FastCdr& FastCdr::deserialize_string_sequence(
 
     deserialize(sequence_length);
 
+    sequence_t = NULL;
+
     try
     {
         sequence_t = new std::string[sequence_length];
@@ -821,6 +823,8 @@ FastCdr& FastCdr::deserialize_wstring_sequence(
     state state_before_error(*this);
 
     deserialize(sequence_length);
+
+    sequence_t = NULL;
 
     try
     {

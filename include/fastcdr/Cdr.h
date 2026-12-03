@@ -472,6 +472,13 @@ public:
             swap_bytes_ = aux_swap;
             ex.raise();
         }
+        catch (const std::exception& e)
+        {
+            swap_bytes_ = aux_swap;
+            std::string message("Unexpected exception while accessing the buffer stream: ");
+            message += e.what();
+            throw exception::NotEnoughMemoryException(message.c_str());
+        }
         catch (...)
         {
             swap_bytes_ = aux_swap;
@@ -849,6 +856,13 @@ public:
             set_state(dheader_state);
             ex.raise();
         }
+        catch (const std::exception& e)
+        {
+            set_state(dheader_state);
+            std::string message("Unexpected exception while accessing the buffer stream: ");
+            message += e.what();
+            throw exception::NotEnoughMemoryException(message.c_str());
+        }
         catch (...)
         {
             set_state(dheader_state);
@@ -883,6 +897,13 @@ public:
         {
             set_state(state_before_error);
             ex.raise();
+        }
+        catch (const std::exception& e)
+        {
+            set_state(state_before_error);
+            std::string message("Unexpected exception while accessing the buffer stream: ");
+            message += e.what();
+            throw exception::NotEnoughMemoryException(message.c_str());
         }
         catch (...)
         {
@@ -939,6 +960,13 @@ public:
             set_state(dheader_state);
             ex.raise();
         }
+        catch (const std::exception& e)
+        {
+            set_state(dheader_state);
+            std::string message("Unexpected exception while accessing the buffer stream: ");
+            message += e.what();
+            throw exception::NotEnoughMemoryException(message.c_str());
+        }
         catch (...)
         {
             set_state(dheader_state);
@@ -977,6 +1005,13 @@ public:
         {
             set_state(state_);
             ex.raise();
+        }
+        catch (const std::exception& e)
+        {
+            set_state(state_);
+            std::string message("Unexpected exception while accessing the buffer stream: ");
+            message += e.what();
+            throw exception::NotEnoughMemoryException(message.c_str());
         }
         catch (...)
         {
@@ -1073,6 +1108,13 @@ public:
         {
             swap_bytes_ = aux_swap;
             ex.raise();
+        }
+        catch (const std::exception& e)
+        {
+            swap_bytes_ = aux_swap;
+            std::string message("Unexpected exception while accessing the buffer stream: ");
+            message += e.what();
+            throw exception::NotEnoughMemoryException(message.c_str());
         }
         catch (...)
         {
@@ -1386,6 +1428,13 @@ public:
             swap_bytes_ = aux_swap;
             ex.raise();
         }
+        catch (const std::exception& e)
+        {
+            swap_bytes_ = aux_swap;
+            std::string message("Unexpected exception while accessing the buffer stream: ");
+            message += e.what();
+            throw exception::NotEnoughMemoryException(message.c_str());
+        }
         catch (...)
         {
             swap_bytes_ = aux_swap;
@@ -1437,6 +1486,13 @@ public:
             set_state(dheader_state);
             ex.raise();
         }
+        catch (const std::exception& e)
+        {
+            set_state(dheader_state);
+            std::string message("Unexpected exception while accessing the buffer stream: ");
+            message += e.what();
+            throw exception::NotEnoughMemoryException(message.c_str());
+        }
         catch (...)
         {
             set_state(dheader_state);
@@ -1473,6 +1529,13 @@ public:
         {
             set_state(state_before_error);
             ex.raise();
+        }
+        catch (const std::exception& e)
+        {
+            set_state(state_before_error);
+            std::string message("Unexpected exception while accessing the buffer stream: ");
+            message += e.what();
+            throw exception::NotEnoughMemoryException(message.c_str());
         }
         catch (...)
         {
@@ -1515,6 +1578,13 @@ public:
         {
             swap_bytes_ = aux_swap;
             ex.raise();
+        }
+        catch (const std::exception& e)
+        {
+            swap_bytes_ = aux_swap;
+            std::string message("Unexpected exception while accessing the buffer stream: ");
+            message += e.what();
+            throw exception::NotEnoughMemoryException(message.c_str());
         }
         catch (...)
         {
@@ -1569,6 +1639,13 @@ public:
         {
             swap_bytes_ = aux_swap;
             ex.raise();
+        }
+        catch (const std::exception& e)
+        {
+            swap_bytes_ = aux_swap;
+            std::string message("Unexpected exception while accessing the buffer stream: ");
+            message += e.what();
+            throw exception::NotEnoughMemoryException(message.c_str());
         }
         catch (...)
         {
@@ -2128,6 +2205,13 @@ public:
                 set_state(state_before_error);
                 ex.raise();
             }
+            catch (const std::exception& e)
+            {
+                set_state(state_before_error);
+                std::string message("Unexpected exception while accessing the buffer stream: ");
+                message += e.what();
+                throw exception::NotEnoughMemoryException(message.c_str());
+            }
             catch (...)
             {
                 set_state(state_before_error);
@@ -2208,6 +2292,13 @@ public:
                     set_state(state_before_error);
                     ex.raise();
                 }
+                catch (const std::exception& e)
+                {
+                    set_state(state_before_error);
+                    std::string message("Unexpected exception while accessing the buffer stream: ");
+                    message += e.what();
+                    throw exception::NotEnoughMemoryException(message.c_str());
+                }
                 catch (...)
                 {
                     set_state(state_before_error);
@@ -2247,6 +2338,13 @@ public:
             {
                 set_state(state_before_error);
                 ex.raise();
+            }
+            catch (const std::exception& e)
+            {
+                set_state(state_before_error);
+                std::string message("Unexpected exception while accessing the buffer stream: ");
+                message += e.what();
+                throw exception::NotEnoughMemoryException(message.c_str());
             }
             catch (...)
             {
@@ -2296,6 +2394,13 @@ public:
         {
             set_state(state_before_error);
             ex.raise();
+        }
+        catch (const std::exception& e)
+        {
+            set_state(state_before_error);
+            std::string message("Unexpected exception while accessing the buffer stream: ");
+            message += e.what();
+            throw exception::NotEnoughMemoryException(message.c_str());
         }
         catch (...)
         {
@@ -2408,6 +2513,13 @@ public:
             set_state(state_before_error);
             ex.raise();
         }
+        catch (const std::exception& e)
+        {
+            set_state(state_before_error);
+            std::string message("Unexpected exception while accessing the buffer stream: ");
+            message += e.what();
+            throw exception::NotEnoughMemoryException(message.c_str());
+        }
         catch (...)
         {
             set_state(state_before_error);
@@ -2509,6 +2621,13 @@ public:
                 set_state(state_before_error);
                 ex.raise();
             }
+            catch (const std::exception& e)
+            {
+                set_state(state_before_error);
+                std::string message("Unexpected exception while accessing the buffer stream: ");
+                message += e.what();
+                throw exception::NotEnoughMemoryException(message.c_str());
+            }
             catch (...)
             {
                 set_state(state_before_error);
@@ -2596,6 +2715,13 @@ public:
                 set_state(state_before_error);
                 ex.raise();
             }
+            catch (const std::exception& e)
+            {
+                set_state(state_before_error);
+                std::string message("Unexpected exception while accessing the buffer stream: ");
+                message += e.what();
+                throw exception::NotEnoughMemoryException(message.c_str());
+            }
             catch (...)
             {
                 set_state(state_before_error);
@@ -2666,6 +2792,13 @@ public:
                 set_state(state_before_error);
                 ex.raise();
             }
+            catch (const std::exception& e)
+            {
+                set_state(state_before_error);
+                std::string message("Unexpected exception while accessing the buffer stream: ");
+                message += e.what();
+                throw exception::NotEnoughMemoryException(message.c_str());
+            }
             catch (...)
             {
                 set_state(state_before_error);
@@ -2699,6 +2832,13 @@ public:
             {
                 set_state(state_before_error);
                 ex.raise();
+            }
+            catch (const std::exception& e)
+            {
+                set_state(state_before_error);
+                std::string message("Unexpected exception while accessing the buffer stream: ");
+                message += e.what();
+                throw exception::NotEnoughMemoryException(message.c_str());
             }
             catch (...)
             {
@@ -2745,6 +2885,13 @@ public:
         {
             set_state(state_);
             ex.raise();
+        }
+        catch (const std::exception& e)
+        {
+            set_state(state_);
+            std::string message("Unexpected exception while accessing the buffer stream: ");
+            message += e.what();
+            throw exception::NotEnoughMemoryException(message.c_str());
         }
         catch (...)
         {
@@ -2845,6 +2992,13 @@ public:
                 set_state(state_before_error);
                 ex.raise();
             }
+            catch (const std::exception& e)
+            {
+                set_state(state_before_error);
+                std::string message("Unexpected exception while accessing the buffer stream: ");
+                message += e.what();
+                throw exception::NotEnoughMemoryException(message.c_str());
+            }
             catch (...)
             {
                 set_state(state_before_error);
@@ -2925,6 +3079,13 @@ public:
             {
                 set_state(state_before_error);
                 ex.raise();
+            }
+            catch (const std::exception& e)
+            {
+                set_state(state_before_error);
+                std::string message("Unexpected exception while accessing the buffer stream: ");
+                message += e.what();
+                throw exception::NotEnoughMemoryException(message.c_str());
             }
             catch (...)
             {
@@ -3023,6 +3184,13 @@ public:
         {
             set_state(state_before_error);
             ex.raise();
+        }
+        catch (const std::exception& e)
+        {
+            set_state(state_before_error);
+            std::string message("Unexpected exception while accessing the buffer stream: ");
+            message += e.what();
+            throw exception::NotEnoughMemoryException(message.c_str());
         }
         catch (...)
         {
@@ -3132,6 +3300,13 @@ public:
         {
             swap_bytes_ = aux_swap;
             ex.raise();
+        }
+        catch (const std::exception& e)
+        {
+            swap_bytes_ = aux_swap;
+            std::string message("Unexpected exception while accessing the buffer stream: ");
+            message += e.what();
+            throw exception::NotEnoughMemoryException(message.c_str());
         }
         catch (...)
         {
@@ -3384,6 +3559,13 @@ public:
                 set_state(state_before_error);
                 ex.raise();
             }
+            catch (const std::exception& e)
+            {
+                set_state(state_before_error);
+                std::string message("Unexpected exception while accessing the buffer stream: ");
+                message += e.what();
+                throw exception::NotEnoughMemoryException(message.c_str());
+            }
             catch (...)
             {
                 set_state(state_before_error);
@@ -3433,6 +3615,13 @@ public:
         {
             swap_bytes_ = aux_swap;
             ex.raise();
+        }
+        catch (const std::exception& e)
+        {
+            swap_bytes_ = aux_swap;
+            std::string message("Unexpected exception while accessing the buffer stream: ");
+            message += e.what();
+            throw exception::NotEnoughMemoryException(message.c_str());
         }
         catch (...)
         {
@@ -3533,6 +3722,15 @@ public:
                 set_state(state_before_error);
                 ex.raise();
             }
+            catch (const std::exception& e)
+            {
+                std::free(sequence_t);
+                sequence_t = NULL;
+                set_state(state_before_error);
+                std::string message("Unexpected exception while accessing the buffer stream: ");
+                message += e.what();
+                throw exception::NotEnoughMemoryException(message.c_str());
+            }
             catch (...)
             {
                 std::free(sequence_t);
@@ -3563,6 +3761,15 @@ public:
                 sequence_t = NULL;
                 set_state(state_before_error);
                 ex.raise();
+            }
+            catch (const std::exception& e)
+            {
+                std::free(sequence_t);
+                sequence_t = NULL;
+                set_state(state_before_error);
+                std::string message("Unexpected exception while accessing the buffer stream: ");
+                message += e.what();
+                throw exception::NotEnoughMemoryException(message.c_str());
             }
             catch (...)
             {
@@ -3609,6 +3816,15 @@ public:
             set_state(state_before_error);
             ex.raise();
         }
+        catch (const std::exception& e)
+        {
+            std::free(sequence_t);
+            sequence_t = NULL;
+            set_state(state_before_error);
+            std::string message("Unexpected exception while accessing the buffer stream: ");
+            message += e.what();
+            throw exception::NotEnoughMemoryException(message.c_str());
+        }
         catch (...)
         {
             std::free(sequence_t);
@@ -3650,6 +3866,13 @@ public:
         {
             swap_bytes_ = aux_swap;
             ex.raise();
+        }
+        catch (const std::exception& e)
+        {
+            swap_bytes_ = aux_swap;
+            std::string message("Unexpected exception while accessing the buffer stream: ");
+            message += e.what();
+            throw exception::NotEnoughMemoryException(message.c_str());
         }
         catch (...)
         {

@@ -769,6 +769,8 @@ FastCdr& FastCdr::deserializeStringSequence(
 
     deserialize(seqLength);
 
+    sequence_t = NULL;
+
     try
     {
         sequence_t = new std::string[seqLength];
@@ -780,6 +782,13 @@ FastCdr& FastCdr::deserializeStringSequence(
         sequence_t = NULL;
         setState(state_before_error);
         ex.raise();
+    }
+    catch (...)
+    {
+        delete [] sequence_t;
+        sequence_t = NULL;
+        setState(state_before_error);
+        throw NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
     }
 
     numElements = seqLength;
@@ -795,6 +804,8 @@ FastCdr& FastCdr::deserializeWStringSequence(
 
     deserialize(seqLength);
 
+    sequence_t = NULL;
+
     try
     {
         sequence_t = new std::wstring[seqLength];
@@ -806,6 +817,13 @@ FastCdr& FastCdr::deserializeWStringSequence(
         sequence_t = NULL;
         setState(state_before_error);
         ex.raise();
+    }
+    catch (...)
+    {
+        delete [] sequence_t;
+        sequence_t = NULL;
+        setState(state_before_error);
+        throw NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
     }
 
     numElements = seqLength;

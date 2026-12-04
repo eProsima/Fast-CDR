@@ -787,7 +787,7 @@ FastCdr& FastCdr::deserializeStringSequence(
     {
         delete [] sequence_t;
         sequence_t = NULL;
-        set_state(state_before_error);
+        setState(state_before_error);
         throw NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
     }
 
@@ -822,7 +822,7 @@ FastCdr& FastCdr::deserializeWStringSequence(
     {
         delete [] sequence_t;
         sequence_t = NULL;
-        set_state(state_before_error);
+        setState(state_before_error);
         throw NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
     }
 

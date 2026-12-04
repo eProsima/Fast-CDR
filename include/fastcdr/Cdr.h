@@ -810,153 +810,6 @@ public:
     }
 
     /*!
-<<<<<<< HEAD
-=======
-     * @brief Encodes the value of a type with a different endianness.
-     * @param[in] value A reference to the value which will be encoded in the buffer.
-     * @param endianness Endianness that will be used in the serialization of this value.
-     * @return Reference to the eprosima::fastcdr::Cdr object.
-     * @exception exception::NotEnoughMemoryException This exception is thrown when trying to encode into a buffer
-     * position that exceeds the internal memory size.
-     */
-    template<class _T>
-    Cdr& serialize(
-            const _T& value,
-            Endianness endianness)
-    {
-        bool aux_swap = swap_bytes_;
-        swap_bytes_ = (swap_bytes_ && (static_cast<Endianness>(endianness_) == endianness)) ||
-                (!swap_bytes_ && (static_cast<Endianness>(endianness_) != endianness));
-
-        try
-        {
-            serialize(value);
-            swap_bytes_ = aux_swap;
-        }
-        catch (exception::Exception& ex)
-        {
-            swap_bytes_ = aux_swap;
-            ex.raise();
-        }
-        catch (...)
-        {
-            swap_bytes_ = aux_swap;
-            throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
-        }
-
-        return *this;
-    }
-
-    /*!
-     * @brief Encodes the value of a enumerator into the buffer.
-     *
-     * @param[in] value A reference to the value which will be encoded in the buffer.
-     * @return Reference to the eprosima::fastcdr::Cdr object.
-     * @exception exception::NotEnoughMemoryException This exception is thrown when trying to encode into a buffer
-     * position that exceeds the internal memory size.
-     */
-    template<class _T,
-            typename std::enable_if<std::is_enum<_T>::value>::type* = nullptr,
-            typename std::enable_if<std::is_same<typename std::underlying_type<_T>::type,
-            std::int32_t>::value>::type* = nullptr>
-    Cdr& serialize(
-            const _T& value)
-    {
-        return serialize(static_cast<std::int32_t>(value));
-    }
-
-    /*!
-     * @brief Encodes the value of a enumerator into the buffer.
-     *
-     * @param[in] value A reference to the value which will be encoded in the buffer.
-     * @return Reference to the eprosima::fastcdr::Cdr object.
-     * @exception exception::NotEnoughMemoryException This exception is thrown when trying to encode into a buffer
-     * position that exceeds the internal memory size.
-     */
-    template<class _T,
-            typename std::enable_if<std::is_enum<_T>::value>::type* = nullptr,
-            typename std::enable_if<std::is_same<typename std::underlying_type<_T>::type,
-            std::uint32_t>::value>::type* = nullptr>
-    Cdr& serialize(
-            const _T& value)
-    {
-        return serialize(static_cast<std::uint32_t>(value));
-    }
-
-    /*!
-     * @brief Encodes the value of a enumerator into the buffer.
-     *
-     * @param[in] value A reference to the value which will be encoded in the buffer.
-     * @return Reference to the eprosima::fastcdr::Cdr object.
-     * @exception exception::NotEnoughMemoryException This exception is thrown when trying to encode into a buffer
-     * position that exceeds the internal memory size.
-     */
-    template<class _T,
-            typename std::enable_if<std::is_enum<_T>::value>::type* = nullptr,
-            typename std::enable_if<std::is_same<typename std::underlying_type<_T>::type,
-            std::int16_t>::value>::type* = nullptr>
-    Cdr& serialize(
-            const _T& value)
-    {
-        return serialize(static_cast<std::int16_t>(value));
-    }
-
-    /*!
-     * @brief Encodes the value of a enumerator into the buffer.
-     *
-     * @param[in] value A reference to the value which will be encoded in the buffer.
-     * @return Reference to the eprosima::fastcdr::Cdr object.
-     * @exception exception::NotEnoughMemoryException This exception is thrown when trying to encode into a buffer
-     * position that exceeds the internal memory size.
-     */
-    template<class _T,
-            typename std::enable_if<std::is_enum<_T>::value>::type* = nullptr,
-            typename std::enable_if<std::is_same<typename std::underlying_type<_T>::type,
-            std::uint16_t>::value>::type* = nullptr>
-    Cdr& serialize(
-            const _T& value)
-    {
-        return serialize(static_cast<std::uint16_t>(value));
-    }
-
-    /*!
-     * @brief Encodes the value of a enumerator into the buffer.
-     *
-     * @param[in] value A reference to the value which will be encoded in the buffer.
-     * @return Reference to the eprosima::fastcdr::Cdr object.
-     * @exception exception::NotEnoughMemoryException This exception is thrown when trying to encode into a buffer
-     * position that exceeds the internal memory size.
-     */
-    template<class _T,
-            typename std::enable_if<std::is_enum<_T>::value>::type* = nullptr,
-            typename std::enable_if<std::is_same<typename std::underlying_type<_T>::type,
-            std::int8_t>::value>::type* = nullptr>
-    Cdr& serialize(
-            const _T& value)
-    {
-        return serialize(static_cast<std::int8_t>(value));
-    }
-
-    /*!
-     * @brief Encodes the value of a enumerator into the buffer.
-     *
-     * @param[in] value A reference to the value which will be encoded in the buffer.
-     * @return Reference to the eprosima::fastcdr::Cdr object.
-     * @exception exception::NotEnoughMemoryException This exception is thrown when trying to encode into a buffer
-     * position that exceeds the internal memory size.
-     */
-    template<class _T,
-            typename std::enable_if<std::is_enum<_T>::value>::type* = nullptr,
-            typename std::enable_if<std::is_same<typename std::underlying_type<_T>::type,
-            std::uint8_t>::value>::type* = nullptr>
-    Cdr& serialize(
-            const _T& value)
-    {
-        return serialize(static_cast<std::uint8_t>(value));
-    }
-
-    /*!
->>>>>>> 416eedf (Extend try-catch with generic exception (#371))
      * @brief This function serializes an octet.
      * @param octet_t The value of the octet that will be serialized in the buffer.
      * @return Reference to the eprosima::fastcdr::Cdr object.
@@ -1416,74 +1269,10 @@ public:
             const std::array<_T, _Size>& array_t,
             Endianness endianness)
     {
-<<<<<<< HEAD
         return serializeArray(array_t.data(), array_t.size(), endianness);
     }
 
 #endif // if HAVE_CXX0X
-=======
-        Cdr::state dheader_state {allocate_xcdrv2_dheader()};
-
-        serialize(static_cast<std::int32_t>(vector_t.size()));
-
-        try
-        {
-            serialize_array(vector_t.data(), vector_t.size());
-        }
-        catch (exception::Exception& ex)
-        {
-            set_state(dheader_state);
-            ex.raise();
-        }
-        catch (...)
-        {
-            set_state(dheader_state);
-            throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
-        }
-
-        set_xcdrv2_dheader(dheader_state);
-
-        return *this;
-    }
-
-    /*!
-     * @brief This function template serializes a sequence of primitive.
-     * @param vector_t The sequence that will be serialized in the buffer.
-     * @return Reference to the eprosima::fastcdr::Cdr object.
-     * @exception exception::NotEnoughMemoryException This exception is thrown when trying to serialize a position that exceeds the internal memory size.
-     */
-    template<class _T, typename std::enable_if<std::is_enum<_T>::value ||
-            std::is_arithmetic<_T>::value>::type* = nullptr>
-    Cdr& serialize(
-            const std::vector<_T>& vector_t)
-    {
-        state state_before_error(*this);
-
-        serialize(static_cast<std::int32_t>(vector_t.size()));
-
-        try
-        {
-            serialize_array(vector_t.data(), vector_t.size());
-        }
-        catch (exception::Exception& ex)
-        {
-            set_state(state_before_error);
-            ex.raise();
-        }
-        catch (...)
-        {
-            set_state(state_before_error);
-            throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
-        }
-
-        if (CdrVersion::XCDRv2 == cdr_version_)
-        {
-            serialized_member_size_ = get_serialized_member_size<_T>();
-        }
-
-        return *this;
-    }
->>>>>>> 416eedf (Extend try-catch with generic exception (#371))
 
 #if !defined(_MSC_VER) && HAVE_CXX0X
     /*!
@@ -1526,7 +1315,7 @@ public:
         }
         catch (...)
         {
-            set_state(dheader_state);
+            setState(state_before_error);
             throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
         }
 
@@ -1563,7 +1352,7 @@ public:
         }
         catch (...)
         {
-            set_state(state_);
+            setState(state_);
             throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
         }
 
@@ -1611,6 +1400,11 @@ public:
         {
             m_swapBytes = auxSwap;
             ex.raise();
+        }
+        catch (...)
+        {
+            m_swapBytes = auxSwap;
+            throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
         }
 
         return *this;
@@ -2084,6 +1878,11 @@ public:
             m_swapBytes = auxSwap;
             ex.raise();
         }
+        catch (...)
+        {
+            m_swapBytes = auxSwap;
+            throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
+        }
 
         return *this;
     }
@@ -2115,6 +1914,11 @@ public:
         {
             m_swapBytes = auxSwap;
             ex.raise();
+        }
+        catch (...)
+        {
+            m_swapBytes = auxSwap;
+            throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
         }
 
         return *this;
@@ -2188,7 +1992,7 @@ public:
         }
         catch (...)
         {
-            swap_bytes_ = aux_swap;
+            m_swapBytes = auxSwap;
             throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
         }
 
@@ -2203,104 +2007,9 @@ public:
      * @exception exception::NotEnoughMemoryException This exception is thrown when trying to serialize a position that exceeds the internal memory size.
      */
     template<class _T>
-<<<<<<< HEAD
     Cdr& serializeSequence(
             const _T* sequence_t,
             size_t numElements)
-=======
-    Cdr& serialize_array(
-            const std::vector<_T>& value,
-            Endianness endianness)
-    {
-        bool aux_swap = swap_bytes_;
-        swap_bytes_ = (swap_bytes_ && (static_cast<Endianness>(endianness_) == endianness)) ||
-                (!swap_bytes_ && (static_cast<Endianness>(endianness_) != endianness));
-
-        try
-        {
-            serialize_array(value);
-            swap_bytes_ = aux_swap;
-        }
-        catch (exception::Exception& ex)
-        {
-            swap_bytes_ = aux_swap;
-            ex.raise();
-        }
-        catch (...)
-        {
-            swap_bytes_ = aux_swap;
-            throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
-        }
-
-        return *this;
-    }
-
-    /*!
-     * @brief Encodes an std::vector of booleans as an array.
-     * @param[in] value Reference to a std::vector.
-     * @return Reference to the eprosima::fastcdr::Cdr object.
-     * @exception exception::NotEnoughMemoryException This exception is thrown when trying to encode into a buffer
-     * position that exceeds the internal memory size.
-     */
-    TEMPLATE_SPEC
-    Cdr& serialize_array(
-            const std::vector<bool>& value)
-    {
-        serialize_bool_array(value);
-
-        return *this;
-    }
-
-    /*!
-     * @brief This function template serializes a raw sequence of non-primitives
-     * @param sequence_t Pointer to the sequence that will be serialized in the buffer.
-     * @param num_elements The number of elements contained in the sequence.
-     * @return Reference to the eprosima::fastcdr::Cdr object.
-     * @exception exception::NotEnoughMemoryException This exception is thrown when trying to serialize a position that exceeds the internal memory size.
-     */
-    template<class _T, typename std::enable_if<!std::is_enum<_T>::value &&
-            !std::is_arithmetic<_T>::value>::type* = nullptr>
-    Cdr& serialize_sequence(
-            const _T* sequence_t,
-            std::size_t num_elements)
-    {
-        Cdr::state dheader_state {allocate_xcdrv2_dheader()};
-
-        serialize(static_cast<std::int32_t>(num_elements));
-
-        try
-        {
-            serialize_array(sequence_t, num_elements);
-        }
-        catch (exception::Exception& ex)
-        {
-            set_state(dheader_state);
-            ex.raise();
-        }
-        catch (...)
-        {
-            set_state(dheader_state);
-            throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
-        }
-
-        set_xcdrv2_dheader(dheader_state);
-
-        return *this;
-    }
-
-    /*!
-     * @brief This function template serializes a raw sequence of primitives
-     * @param sequence_t Pointer to the sequence that will be serialized in the buffer.
-     * @param num_elements The number of elements contained in the sequence.
-     * @return Reference to the eprosima::fastcdr::Cdr object.
-     * @exception exception::NotEnoughMemoryException This exception is thrown when trying to serialize a position that exceeds the internal memory size.
-     */
-    template<class _T, typename std::enable_if<std::is_enum<_T>::value ||
-            std::is_arithmetic<_T>::value>::type* = nullptr>
-    Cdr& serialize_sequence(
-            const _T* sequence_t,
-            std::size_t num_elements)
->>>>>>> 416eedf (Extend try-catch with generic exception (#371))
     {
         state state_before_error(*this);
 
@@ -2317,7 +2026,7 @@ public:
         }
         catch (...)
         {
-            set_state(state_before_error);
+            setState(state_before_error);
             throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
         }
 
@@ -2354,7 +2063,7 @@ public:
         }
         catch (...)
         {
-            swap_bytes_ = aux_swap;
+            m_swapBytes = auxSwap;
             throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
         }
 
@@ -2362,183 +2071,6 @@ public:
     }
 
     /*!
-<<<<<<< HEAD
-=======
-     * @brief Decodes the value of a type from the buffer.
-     *
-     * To do that, the encoder expects a function `deserialize` to be provided by the type.
-     *
-     * @param[out] value Reference to the variable where the value will be stored after decoding from the buffer.
-     * @return Reference to the eprosima::fastcdr::Cdr object.
-     * @exception exception::NotEnoughMemoryException This exception is thrown when trying to decode from a buffer
-     * position that exceeds the internal memory size.
-     */
-    template<class _T, typename std::enable_if<!std::is_enum<_T>::value>::type* = nullptr, typename = void>
-    Cdr& deserialize(
-            _T& value)
-    {
-        eprosima::fastcdr::deserialize(*this, value);
-        return *this;
-    }
-
-    /*!
-     * @brief Decodes the value of a type with a different endianness.
-     * @param[out] value Reference to the variable where the value will be stored after decoding from the buffer.
-     * @param endianness Endianness that will be used in the deserialization of this value.
-     * @return Reference to the eprosima::fastcdr::Cdr object.
-     * @exception exception::NotEnoughMemoryException This exception is thrown when trying to decode from a buffer
-     * position that exceeds the internal memory size.
-     */
-    template<class _T>
-    Cdr& deserialize(
-            _T& value,
-            Endianness endianness)
-    {
-        bool aux_swap = swap_bytes_;
-        swap_bytes_ = (swap_bytes_ && (static_cast<Endianness>(endianness_) == endianness)) ||
-                (!swap_bytes_ && (static_cast<Endianness>(endianness_) != endianness));
-
-        try
-        {
-            deserialize(value);
-            swap_bytes_ = aux_swap;
-        }
-        catch (exception::Exception& ex)
-        {
-            swap_bytes_ = aux_swap;
-            ex.raise();
-        }
-        catch (...)
-        {
-            swap_bytes_ = aux_swap;
-            throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
-        }
-
-        return *this;
-    }
-
-    /*!
-     * @brief Decodes an enumeration from the buffer.
-     * @param[out] value Reference to the variable where the enumeration will be stored after decoding from the buffer.
-     * @return Reference to the eprosima::fastcdr::Cdr object.
-     * @exception exception::NotEnoughMemoryException This exception is thrown when trying to decode from a buffer
-     * position that exceeds the internal memory size.
-     */
-    template<class _T,
-            typename std::enable_if<std::is_enum<_T>::value>::type* = nullptr,
-            typename std::enable_if<std::is_same<typename std::underlying_type<_T>::type,
-            std::int32_t>::value>::type* = nullptr>
-    Cdr& deserialize(
-            _T& value)
-    {
-        std::int32_t decode_value {0};
-        deserialize(decode_value);
-        value = static_cast<_T>(decode_value);
-        return *this;
-    }
-
-    /*!
-     * @brief Decodes an enumeration from the buffer.
-     * @param[out] value Reference to the variable where the enumeration will be stored after decoding from the buffer.
-     * @return Reference to the eprosima::fastcdr::Cdr object.
-     * @exception exception::NotEnoughMemoryException This exception is thrown when trying to decode from a buffer
-     * position that exceeds the internal memory size.
-     */
-    template<class _T,
-            typename std::enable_if<std::is_enum<_T>::value>::type* = nullptr,
-            typename std::enable_if<std::is_same<typename std::underlying_type<_T>::type,
-            std::uint32_t>::value>::type* = nullptr>
-    Cdr& deserialize(
-            _T& value)
-    {
-        std::uint32_t decode_value {0};
-        deserialize(decode_value);
-        value = static_cast<_T>(decode_value);
-        return *this;
-    }
-
-    /*!
-     * @brief Decodes an enumeration from the buffer.
-     * @param[out] value Reference to the variable where the enumeration will be stored after decoding from the buffer.
-     * @return Reference to the eprosima::fastcdr::Cdr object.
-     * @exception exception::NotEnoughMemoryException This exception is thrown when trying to decode from a buffer
-     * position that exceeds the internal memory size.
-     */
-    template<class _T,
-            typename std::enable_if<std::is_enum<_T>::value>::type* = nullptr,
-            typename std::enable_if<std::is_same<typename std::underlying_type<_T>::type,
-            std::int16_t>::value>::type* = nullptr>
-    Cdr& deserialize(
-            _T& value)
-    {
-        std::int16_t decode_value {0};
-        deserialize(decode_value);
-        value = static_cast<_T>(decode_value);
-        return *this;
-    }
-
-    /*!
-     * @brief Decodes an enumeration from the buffer.
-     * @param[out] value Reference to the variable where the enumeration will be stored after decoding from the buffer.
-     * @return Reference to the eprosima::fastcdr::Cdr object.
-     * @exception exception::NotEnoughMemoryException This exception is thrown when trying to decode from a buffer
-     * position that exceeds the internal memory size.
-     */
-    template<class _T,
-            typename std::enable_if<std::is_enum<_T>::value>::type* = nullptr,
-            typename std::enable_if<std::is_same<typename std::underlying_type<_T>::type,
-            std::uint16_t>::value>::type* = nullptr>
-    Cdr& deserialize(
-            _T& value)
-    {
-        std::uint16_t decode_value {0};
-        deserialize(decode_value);
-        value = static_cast<_T>(decode_value);
-        return *this;
-    }
-
-    /*!
-     * @brief Decodes an enumeration from the buffer.
-     * @param[out] value Reference to the variable where the enumeration will be stored after decoding from the buffer.
-     * @return Reference to the eprosima::fastcdr::Cdr object.
-     * @exception exception::NotEnoughMemoryException This exception is thrown when trying to decode from a buffer
-     * position that exceeds the internal memory size.
-     */
-    template<class _T,
-            typename std::enable_if<std::is_enum<_T>::value>::type* = nullptr,
-            typename std::enable_if<std::is_same<typename std::underlying_type<_T>::type,
-            std::int8_t>::value>::type* = nullptr>
-    Cdr& deserialize(
-            _T& value)
-    {
-        std::int8_t decode_value {0};
-        deserialize(decode_value);
-        value = static_cast<_T>(decode_value);
-        return *this;
-    }
-
-    /*!
-     * @brief Decodes an enumeration from the buffer.
-     * @param[out] value Reference to the variable where the enumeration will be stored after decoding from the buffer.
-     * @return Reference to the eprosima::fastcdr::Cdr object.
-     * @exception exception::NotEnoughMemoryException This exception is thrown when trying to decode from a buffer
-     * position that exceeds the internal memory size.
-     */
-    template<class _T,
-            typename std::enable_if<std::is_enum<_T>::value>::type* = nullptr,
-            typename std::enable_if<std::is_same<typename std::underlying_type<_T>::type,
-            std::uint8_t>::value>::type* = nullptr>
-    Cdr& deserialize(
-            _T& value)
-    {
-        std::uint8_t decode_value {0};
-        deserialize(decode_value);
-        value = static_cast<_T>(decode_value);
-        return *this;
-    }
-
-    /*!
->>>>>>> 416eedf (Extend try-catch with generic exception (#371))
      * @brief This function deserializes an octet.
      * @param octet_t The variable that will store the octet read from the buffer.
      * @return Reference to the eprosima::fastcdr::Cdr object.
@@ -2995,6 +2527,11 @@ public:
             m_swapBytes = auxSwap;
             ex.raise();
         }
+        catch (...)
+        {
+            m_swapBytes = auxSwap;
+            throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
+        }
 
         return *this;
     }
@@ -3025,6 +2562,11 @@ public:
             m_swapBytes = auxSwap;
             ex.raise();
         }
+        catch (...)
+        {
+            m_swapBytes = auxSwap;
+            throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
+        }
 
         return *this;
     }
@@ -3040,59 +2582,7 @@ public:
     inline Cdr& deserialize(
             std::array<_T, _Size>& array_t)
     {
-<<<<<<< HEAD
         return deserializeArray(array_t.data(), array_t.size());
-=======
-        state state_before_error(*this);
-
-        if (CdrVersion::XCDRv2 == cdr_version_ && !is_multi_array_primitive(&array_t))
-        {
-            std::uint32_t dheader {0};
-            deserialize_framing(dheader);
-
-            if ((end_ - offset_) < dheader)
-            {
-                set_state(state_before_error);
-                throw exception::NotEnoughMemoryException(
-                          exception::NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
-            }
-
-            std::uint32_t count {0};
-            auto last_offset = offset_;
-            last_offset += dheader;
-
-            try
-            {
-                while (last_offset - offset_ > 0 && count < _Size)
-                {
-                    deserialize_array(&array_t.data()[count], 1);
-                    ++count;
-                }
-            }
-            catch (exception::Exception& ex)
-            {
-                set_state(state_before_error);
-                ex.raise();
-            }
-            catch (...)
-            {
-                set_state(state_before_error);
-                throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
-            }
-
-            if (last_offset - offset_ != 0)
-            {
-                set_state(state_before_error);
-                throw exception::BadParamException("Member size greater than size specified by DHEADER");
-            }
-        }
-        else
-        {
-            return deserialize_array(array_t.data(), array_t.size());
-        }
-
-        return *this;
->>>>>>> 416eedf (Extend try-catch with generic exception (#371))
     }
 
     /*!
@@ -3123,159 +2613,10 @@ public:
     Cdr& deserialize(
             std::vector<bool>& vector_t)
     {
-<<<<<<< HEAD
         return deserializeBoolSequence(vector_t);
     }
 
 #endif // if !defined(_MSC_VER) && HAVE_CXX0X
-=======
-        std::uint32_t sequence_length {0};
-        state state_before_error(*this);
-
-        if (CdrVersion::XCDRv2 == cdr_version_)
-        {
-            std::uint32_t dheader {0};
-            deserialize_framing(dheader);
-
-            if (((end_ - offset_) < dheader) || (dheader < 4))
-            {
-                set_state(state_before_error);
-                throw exception::NotEnoughMemoryException(
-                          exception::NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
-            }
-
-            auto last_offset = offset_;
-            last_offset += dheader;
-
-            deserialize_framing(sequence_length);
-
-            if (0 == sequence_length)
-            {
-                vector_t.clear();
-            }
-            else
-            {
-                if ((last_offset - offset_) < sequence_length)
-                {
-                    set_state(state_before_error);
-                    throw exception::NotEnoughMemoryException(
-                              exception::NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
-                }
-
-                try
-                {
-                    vector_t.resize(sequence_length);
-
-                    std::uint32_t count {0};
-                    while (last_offset - offset_ > 0 && count < sequence_length)
-                    {
-                        deserialize(vector_t.data()[count]);
-                        ++count;
-                    }
-                }
-                catch (exception::Exception& ex)
-                {
-                    set_state(state_before_error);
-                    ex.raise();
-                }
-                catch (...)
-                {
-                    set_state(state_before_error);
-                    throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
-                }
-            }
-
-            if (last_offset - offset_ != 0)
-            {
-                set_state(state_before_error);
-                throw exception::BadParamException("Member size differs from the size specified by DHEADER");
-            }
-        }
-        else
-        {
-            deserialize_framing(sequence_length);
-
-            if (sequence_length == 0)
-            {
-                vector_t.clear();
-                return *this;
-            }
-
-            if ((end_ - offset_) < sequence_length)
-            {
-                set_state(state_before_error);
-                throw exception::NotEnoughMemoryException(
-                          exception::NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
-            }
-
-            try
-            {
-                vector_t.resize(sequence_length);
-                return deserialize_array(vector_t.data(), vector_t.size());
-            }
-            catch (exception::Exception& ex)
-            {
-                set_state(state_before_error);
-                ex.raise();
-            }
-            catch (...)
-            {
-                set_state(state_before_error);
-                throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
-            }
-        }
-
-        return *this;
-    }
-
-    /*!
-     * @brief This function template deserializes a sequence of primitive.
-     * @param vector_t The variable that will store the sequence read from the buffer.
-     * @return Reference to the eprosima::fastcdr::Cdr object.
-     * @exception exception::NotEnoughMemoryException This exception is thrown when trying to deserialize a position that exceeds the internal memory size.
-     */
-    template<class _T, typename std::enable_if<std::is_enum<_T>::value ||
-            std::is_arithmetic<_T>::value>::type* = nullptr>
-    Cdr& deserialize(
-            std::vector<_T>& vector_t)
-    {
-        std::uint32_t sequence_length = 0;
-        state state_before_error(*this);
-
-        deserialize_framing(sequence_length);
-
-        if (sequence_length == 0)
-        {
-            vector_t.clear();
-            return *this;
-        }
-
-        if ((end_ - offset_) < sequence_length)
-        {
-            set_state(state_before_error);
-            throw exception::NotEnoughMemoryException(
-                      exception::NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
-        }
-
-        try
-        {
-            vector_t.resize(sequence_length);
-            return deserialize_array(vector_t.data(), vector_t.size());
-        }
-        catch (exception::Exception& ex)
-        {
-            set_state(state_before_error);
-            ex.raise();
-        }
-        catch (...)
-        {
-            set_state(state_before_error);
-            throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
-        }
-
-        return *this;
-    }
->>>>>>> 416eedf (Extend try-catch with generic exception (#371))
 
     /*!
      * @brief This function template deserializes a sequence.
@@ -3317,7 +2658,7 @@ public:
         }
         catch (...)
         {
-            set_state(state_before_error);
+            setState(state_before_error);
             throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
         }
 
@@ -3325,210 +2666,7 @@ public:
     }
 
     /*!
-<<<<<<< HEAD
      * @brief This function template deserializes a map.
-=======
-     * @brief This function template deserializes a sequence of non-primitive elements applying a type consistency policy
-     * when the serialized length exceeds the supplied @p max_length .
-     *
-     * If the serialized sequence has more than @p max_length elements:
-     *   - @ref CdrTryConstructFlag::FAIL throws @ref exception::BadParamException .
-     *   - @ref CdrTryConstructFlag::DEFAULT_VALUE leaves @p vector_t empty.
-     *   - @ref CdrTryConstructFlag::TRIM keeps the first @p max_length elements.
-     *
-     * Except when an exception is thrown, the whole sequence is consumed from the stream, including the elements
-     * that are discarded. If an exception is thrown, the stream is left where it was before the call.
-     *
-     * @param[out] vector_t The variable that will store the sequence read from the buffer.
-     * @param[in] consistency_flag Policy applied when the serialized length exceeds @p max_length .
-     * @param[in] max_length Maximum length accepted for the destination sequence.
-     * @return Reference to the eprosima::fastcdr::Cdr object.
-     * @exception exception::NotEnoughMemoryException This exception is thrown when trying to deserialize a position that exceeds the internal memory size.
-     * @exception exception::BadParamException This exception is thrown when @p consistency_flag is
-     *            @ref CdrTryConstructFlag::FAIL and the serialized length exceeds @p max_length , or when
-     *            the elements read do not match the size given by the DHEADER.
-     */
-    template<class _T, typename std::enable_if<!std::is_enum<_T>::value &&
-            !std::is_arithmetic<_T>::value>::type* = nullptr>
-    Cdr& deserialize(
-            std::vector<_T>& vector_t,
-            CdrTryConstructFlag consistency_flag,
-            std::uint32_t max_length)
-    {
-        std::uint32_t sequence_length {0};
-        state state_before_error(*this);
-
-        if (CdrVersion::XCDRv2 == cdr_version_)
-        {
-            std::uint32_t dheader {0};
-            deserialize_framing(dheader);
-
-            if (((end_ - offset_) < dheader) || (dheader < 4))
-            {
-                set_state(state_before_error);
-                throw exception::NotEnoughMemoryException(
-                          exception::NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
-            }
-
-            auto offset = offset_;
-
-            deserialize_framing(sequence_length);
-
-            vector_t.clear();
-
-            if ((dheader - static_cast<std::uint32_t>(offset_ - offset)) < sequence_length)
-            {
-                set_state(state_before_error);
-                throw exception::NotEnoughMemoryException(
-                          exception::NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
-            }
-
-            std::uint32_t length_to_read {sequence_length};
-
-            if (sequence_length > max_length)
-            {
-                switch (consistency_flag)
-                {
-                    case CdrTryConstructFlag::FAIL:
-                        set_state(state_before_error);
-                        throw exception::BadParamException(
-                                  "Serialized vector contains more elements than the destination array can hold");
-                    case CdrTryConstructFlag::DEFAULT_VALUE:
-                        length_to_read = 0;
-                        break;
-                    case CdrTryConstructFlag::TRIM:
-                        length_to_read = max_length;
-                        break;
-                }
-            }
-
-            std::uint32_t count {0};
-
-            try
-            {
-                vector_t.resize(length_to_read);
-
-                while (offset_ - offset < dheader && count < length_to_read)
-                {
-                    deserialize(vector_t.data()[count]);
-                    ++count;
-                }
-            }
-            catch (exception::Exception& ex)
-            {
-                set_state(state_before_error);
-                ex.raise();
-            }
-            catch (...)
-            {
-                set_state(state_before_error);
-                throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
-            }
-
-            // The elements kept must fit in the DHEADER, and must fill it exactly when none is discarded. Discarded
-            // elements are skipped using the DHEADER.
-            if (count < length_to_read || offset_ - offset > dheader ||
-                    (sequence_length == length_to_read && offset_ - offset != dheader))
-            {
-                set_state(state_before_error);
-                throw exception::BadParamException("Member size differs from the size specified by DHEADER");
-            }
-
-            if (offset_ - offset < dheader)
-            {
-                std::uint32_t remaining_bytes = dheader - static_cast<std::uint32_t>(offset_ - offset);
-                if (!jump(remaining_bytes))
-                {
-                    set_state(state_before_error);
-                    throw exception::NotEnoughMemoryException(
-                              exception::NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
-                }
-            }
-        }
-        else
-        {
-            deserialize_framing(sequence_length);
-
-            vector_t.clear();
-
-            if (sequence_length == 0)
-            {
-                return *this;
-            }
-
-            if ((end_ - offset_) < sequence_length)
-            {
-                set_state(state_before_error);
-                throw exception::NotEnoughMemoryException(
-                          exception::NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
-            }
-
-            std::uint32_t length_to_read {sequence_length};
-
-            if (sequence_length > max_length)
-            {
-                switch (consistency_flag)
-                {
-                    case CdrTryConstructFlag::FAIL:
-                        set_state(state_before_error);
-                        throw exception::BadParamException(
-                                  "Serialized vector contains more elements than the destination array can hold");
-                    case CdrTryConstructFlag::DEFAULT_VALUE:
-                        length_to_read = 0;
-                        break;
-                    case CdrTryConstructFlag::TRIM:
-                        length_to_read = max_length;
-                        break;
-                }
-            }
-
-            vector_t.resize(length_to_read);
-
-            try
-            {
-                deserialize_array(vector_t.data(), length_to_read);
-
-                // Consume the elements that do not fit in the destination. They are read into a
-                // discarded object instead of the destination, which may be shorter or empty.
-                if (sequence_length > length_to_read)
-                {
-                    fake_mode_scope discarding {*this, true};
-
-                    for (std::uint32_t count {length_to_read}; count < sequence_length; ++count)
-                    {
-                        _T discarded;
-                        deserialize(discarded);
-                    }
-                }
-            }
-            catch (exception::Exception& ex)
-            {
-                set_state(state_before_error);
-                ex.raise();
-            }
-            catch (...)
-            {
-                set_state(state_before_error);
-                throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
-            }
-        }
-
-        return *this;
-    }
-
-    TEMPLATE_SPEC
-    Cdr& deserialize(
-            std::vector<bool>& vector_t,
-            CdrTryConstructFlag consistency_flag,
-            std::uint32_t max_length)
-    {
-        return deserialize_bool_sequence(vector_t, consistency_flag, max_length);
-    }
-
-    /*!
-     * @brief This function template deserializes a map of non-primitive.
-     * The content of the output map is only replaced when the whole deserialization succeeds.
->>>>>>> 416eedf (Extend try-catch with generic exception (#371))
      * @param map_t The variable that will store the map read from the buffer.
      * @return Reference to the eprosima::fastcdr::Cdr object.
      * @exception exception::NotEnoughMemoryException This exception is thrown when trying to deserialize a position that exceeds the internal memory size.
@@ -3537,108 +2675,7 @@ public:
     Cdr& deserialize(
             std::map<_K, _T>& map_t)
     {
-<<<<<<< HEAD
         uint32_t seqLength = 0;
-=======
-        state state_before_error(*this);
-        std::map<_K, _T> map;
-
-        if (CdrVersion::XCDRv2 == cdr_version_)
-        {
-            std::uint32_t dheader {0};
-            deserialize_framing(dheader);
-
-            if (((end_ - offset_) < dheader) || (dheader < 4))
-            {
-                set_state(state_before_error);
-                throw exception::NotEnoughMemoryException(
-                          exception::NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
-            }
-
-            auto last_offset = offset_;
-            last_offset += dheader;
-
-            std::uint32_t map_length {0};
-            deserialize_framing(map_length);
-
-            try
-            {
-                std::uint32_t count {0};
-                while (last_offset - offset_ > 0 && count < map_length)
-                {
-                    _K key;
-                    _T val;
-                    deserialize(key);
-                    deserialize(val);
-                    map.emplace(std::pair<_K, _T>(std::move(key), std::move(val)));
-                    ++count;
-                }
-            }
-            catch (exception::Exception& ex)
-            {
-                set_state(state_before_error);
-                ex.raise();
-            }
-            catch (...)
-            {
-                set_state(state_before_error);
-                throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
-            }
-
-            if (last_offset - offset_ != 0)
-            {
-                set_state(state_before_error);
-                throw exception::BadParamException("Member size greater than size specified by DHEADER");
-            }
-        }
-        else
-        {
-            std::uint32_t sequence_length = 0;
-
-            deserialize_framing(sequence_length);
-
-            try
-            {
-                for (std::uint32_t i = 0; i < sequence_length; ++i)
-                {
-                    _K key;
-                    _T value;
-                    deserialize(key);
-                    deserialize(value);
-                    map.emplace(std::pair<_K, _T>(std::move(key), std::move(value)));
-                }
-            }
-            catch (exception::Exception& ex)
-            {
-                set_state(state_before_error);
-                ex.raise();
-            }
-            catch (...)
-            {
-                set_state(state_before_error);
-                throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
-            }
-        }
-
-        map_t = std::move(map);
-
-        return *this;
-    }
-
-    /*!
-     * @brief This function template deserializes a map of primitive.
-     * The content of the output map is only replaced when the whole deserialization succeeds.
-     * @param map_t The variable that will store the map read from the buffer.
-     * @return Reference to the eprosima::fastcdr::Cdr object.
-     * @exception exception::NotEnoughMemoryException This exception is thrown when trying to deserialize a position that exceeds the internal memory size.
-     */
-    template<class _K, class _T, typename std::enable_if<std::is_enum<_T>::value ||
-            std::is_arithmetic<_T>::value>::type* = nullptr>
-    Cdr& deserialize(
-            std::map<_K, _T>& map_t)
-    {
-        std::uint32_t sequence_length = 0;
->>>>>>> 416eedf (Extend try-catch with generic exception (#371))
         state state_(*this);
 
         *this >> seqLength;
@@ -3661,7 +2698,7 @@ public:
         }
         catch (...)
         {
-            set_state(state_);
+            setState(state_);
             throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
         }
 
@@ -3679,159 +2716,7 @@ public:
     Cdr& deserialize<bool>(
             std::vector<bool>& vector_t)
     {
-<<<<<<< HEAD
         return deserializeBoolSequence(vector_t);
-=======
-        state state_before_error(*this);
-        std::map<_K, _T> map;
-
-        if (CdrVersion::XCDRv2 == cdr_version_)
-        {
-            std::uint32_t dheader {0};
-            deserialize_framing(dheader);
-
-            if (((end_ - offset_) < dheader) || (dheader < 4))
-            {
-                set_state(state_before_error);
-                throw exception::NotEnoughMemoryException(
-                          exception::NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
-            }
-
-            auto offset = offset_;
-
-            std::uint32_t map_length {0};
-            deserialize_framing(map_length);
-
-            std::uint32_t length_to_read {map_length};
-
-            if (map_length > max_length)
-            {
-                switch (consistency_flag)
-                {
-                    case CdrTryConstructFlag::FAIL:
-                        set_state(state_before_error);
-                        throw exception::BadParamException(
-                                  "Serialized map contains more entries than the destination map can hold");
-                    case CdrTryConstructFlag::DEFAULT_VALUE:
-                        length_to_read = 0;
-                        break;
-                    case CdrTryConstructFlag::TRIM:
-                        length_to_read = max_length;
-                        break;
-                }
-            }
-
-            std::uint32_t count {0};
-
-            try
-            {
-                while (offset_ - offset < dheader && count < length_to_read)
-                {
-                    _K key;
-                    _T value;
-                    deserialize(key);
-                    deserialize(value);
-                    map.emplace(std::pair<_K, _T>(std::move(key), std::move(value)));
-                    ++count;
-                }
-            }
-            catch (exception::Exception& ex)
-            {
-                set_state(state_before_error);
-                ex.raise();
-            }
-            catch (...)
-            {
-                set_state(state_before_error);
-                throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
-            }
-
-            // The entries kept must fit in the DHEADER, and must fill it exactly when none is discarded. Discarded
-            // entries are skipped using the DHEADER.
-            if (count < length_to_read || offset_ - offset > dheader ||
-                    (map_length == length_to_read && offset_ - offset != dheader))
-            {
-                set_state(state_before_error);
-                throw exception::BadParamException("Member size differs from the size specified by DHEADER");
-            }
-
-            if (offset_ - offset < dheader)
-            {
-                std::uint32_t remaining_bytes = dheader - static_cast<std::uint32_t>(offset_ - offset);
-                if (!jump(remaining_bytes))
-                {
-                    set_state(state_before_error);
-                    throw exception::NotEnoughMemoryException(
-                              exception::NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
-                }
-            }
-        }
-        else
-        {
-            std::uint32_t map_length {0};
-            deserialize_framing(map_length);
-
-            std::uint32_t length_to_read {map_length};
-
-            if (map_length > max_length)
-            {
-                switch (consistency_flag)
-                {
-                    case CdrTryConstructFlag::FAIL:
-                        set_state(state_before_error);
-                        throw exception::BadParamException(
-                                  "Serialized map contains more entries than the destination map can hold");
-                    case CdrTryConstructFlag::DEFAULT_VALUE:
-                        length_to_read = 0;
-                        break;
-                    case CdrTryConstructFlag::TRIM:
-                        length_to_read = max_length;
-                        break;
-                }
-            }
-
-            try
-            {
-                for (std::uint32_t i {0}; i < length_to_read; ++i)
-                {
-                    _K key;
-                    _T value;
-                    deserialize(key);
-                    deserialize(value);
-                    map.emplace(std::pair<_K, _T>(std::move(key), std::move(value)));
-                }
-
-                // Consume the entries that do not fit in the destination. They are read into discarded
-                // objects instead of the destination, which may be smaller or empty.
-                if (map_length > length_to_read)
-                {
-                    fake_mode_scope discarding {*this, true};
-
-                    for (std::uint32_t i {length_to_read}; i < map_length; ++i)
-                    {
-                        _K key;
-                        _T value;
-                        deserialize(key);
-                        deserialize(value);
-                    }
-                }
-            }
-            catch (exception::Exception& ex)
-            {
-                set_state(state_before_error);
-                ex.raise();
-            }
-            catch (...)
-            {
-                set_state(state_before_error);
-                throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
-            }
-        }
-
-        map_t = std::move(map);
-
-        return *this;
->>>>>>> 416eedf (Extend try-catch with generic exception (#371))
     }
 
 #endif // ifdef _MSC_VER
@@ -3842,144 +2727,6 @@ public:
      * @param endianness Endianness that will be used in the serialization of this value.
      * @return Reference to the eprosima::fastcdr::Cdr object.
      * @exception exception::NotEnoughMemoryException This exception is thrown when trying to deserialize a position that exceeds the internal memory size.
-<<<<<<< HEAD
-=======
-     * @exception exception::BadParamException This exception is thrown when @p consistency_flag is
-     *            @ref CdrTryConstructFlag::FAIL and the serialized map has more than @p max_length entries, or when
-     *            the entries read do not match the size given by the DHEADER.
-     */
-    template<class _K, class _T, typename std::enable_if<std::is_enum<_T>::value ||
-            std::is_arithmetic<_T>::value>::type* = nullptr>
-    Cdr& deserialize(
-            std::map<_K, _T>& map_t,
-            CdrTryConstructFlag consistency_flag,
-            std::uint32_t max_length)
-    {
-        state state_before_error(*this);
-        std::map<_K, _T> map;
-
-        std::uint32_t map_length {0};
-        deserialize_framing(map_length);
-
-        std::uint32_t length_to_read {map_length};
-
-        if (map_length > max_length)
-        {
-            switch (consistency_flag)
-            {
-                case CdrTryConstructFlag::FAIL:
-                    set_state(state_before_error);
-                    throw exception::BadParamException(
-                              "Serialized map contains more entries than the destination map can hold");
-                case CdrTryConstructFlag::DEFAULT_VALUE:
-                    length_to_read = 0;
-                    break;
-                case CdrTryConstructFlag::TRIM:
-                    length_to_read = max_length;
-                    break;
-            }
-        }
-
-        try
-        {
-            for (std::uint32_t i {0}; i < length_to_read; ++i)
-            {
-                _K key;
-                _T value;
-                deserialize(key);
-                deserialize(value);
-                map.emplace(std::pair<_K, _T>(std::move(key), std::move(value)));
-            }
-
-            // Consume the entries that do not fit in the destination. They are read into discarded
-            // objects instead of the destination, which may be smaller or empty.
-            if (map_length > length_to_read)
-            {
-                fake_mode_scope discarding {*this, true};
-
-                for (std::uint32_t i {length_to_read}; i < map_length; ++i)
-                {
-                    _K key;
-                    _T value;
-                    deserialize(key);
-                    deserialize(value);
-                }
-            }
-        }
-        catch (exception::Exception& ex)
-        {
-            set_state(state_before_error);
-            ex.raise();
-        }
-        catch (...)
-        {
-            set_state(state_before_error);
-            throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
-        }
-
-        map_t = std::move(map);
-
-        return *this;
-    }
-
-    /*!
-     * @brief Decodes a bitset from the buffer.
-     * @param[out] value Reference to the variable where the bitset will be stored after decoding from the buffer.
-     * @return Reference to the eprosima::fastcdr::Cdr object.
-     * @exception exception::NotEnoughMemoryException This exception is thrown when trying to decode from a buffer
-     * position that exceeds the internal memory size.
-     */
-    template<std::size_t N, typename std::enable_if < (N < 9) > ::type* = nullptr>
-    Cdr& deserialize(
-            std::bitset<N>& value)
-    {
-        std::uint8_t decode_value {0};
-        deserialize(decode_value);
-        value = decode_value;
-        return *this;
-    }
-
-    template<std::size_t N, typename std::enable_if < (8 < N && N < 17) > ::type* = nullptr>
-    Cdr& deserialize(
-            std::bitset<N>& value)
-    {
-        std::uint16_t decode_value {0};
-        deserialize(decode_value);
-        value = decode_value;
-        return *this;
-    }
-
-    template<std::size_t N, typename std::enable_if < (16 < N && N < 33) > ::type* = nullptr>
-    Cdr& deserialize(
-            std::bitset<N>& value)
-    {
-        std::uint32_t decode_value {0};
-        deserialize(decode_value);
-        value = decode_value;
-        return *this;
-    }
-
-    template<std::size_t N, typename std::enable_if < (32 < N && N < 65) > ::type* = nullptr>
-    Cdr& deserialize(
-            std::bitset<N>& value)
-    {
-        std::uint64_t decode_value {0};
-        deserialize(decode_value);
-        value = decode_value;
-        return *this;
-    }
-
-    /*!
-     * @brief Decodes an array of a type not managed by this encoder from the buffer.
-     *
-     * To do that, the encoder expects a function `deserialize` to be provided by the type.
-     *
-     * @param[out] value Reference to the variable where the array will be stored after decoding from the buffer.
-     * @param[in] num_elements Number of the elements in the array.
-     * @return Reference to the eprosima::fastcdr::Cdr object.
-     * @exception exception::NotEnoughMemoryException This exception is thrown when trying to decode from a buffer
-     * position that exceeds the internal memory size.
->>>>>>> 416eedf (Extend try-catch with generic exception (#371))
      */
     template<class _T>
     Cdr& deserialize(
@@ -3999,6 +2746,11 @@ public:
         {
             m_swapBytes = auxSwap;
             ex.raise();
+        }
+        catch (...)
+        {
+            m_swapBytes = auxSwap;
+            throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
         }
 
         return *this;
@@ -4470,6 +3222,11 @@ public:
             m_swapBytes = auxSwap;
             ex.raise();
         }
+        catch (...)
+        {
+            m_swapBytes = auxSwap;
+            throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
+        }
 
         return *this;
     }
@@ -4501,6 +3258,11 @@ public:
         {
             m_swapBytes = auxSwap;
             ex.raise();
+        }
+        catch (...)
+        {
+            m_swapBytes = auxSwap;
+            throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
         }
 
         return *this;
@@ -4574,7 +3336,7 @@ public:
         }
         catch (...)
         {
-            swap_bytes_ = aux_swap;
+            m_swapBytes = auxSwap;
             throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
         }
 
@@ -4627,234 +3389,6 @@ public:
      * @return Reference to the eprosima::fastcdr::Cdr object.
      * @exception exception::NotEnoughMemoryException This exception is thrown when trying to deserialize a position that exceeds the internal memory size.
      */
-<<<<<<< HEAD
-=======
-    TEMPLATE_SPEC
-    Cdr& deserialize_array(
-            std::uint16_t* ushort_t,
-            std::size_t num_elements)
-    {
-        return deserialize_array(reinterpret_cast<std::int16_t*>(ushort_t), num_elements);
-    }
-
-    /*!
-     * @brief This function deserializes an array of shorts.
-     * @param short_t The variable that will store the array of shorts read from the buffer.
-     * @param num_elements Number of the elements in the array.
-     * @return Reference to the eprosima::fastcdr::Cdr object.
-     * @exception exception::NotEnoughMemoryException This exception is thrown when trying to deserialize a position that exceeds the internal memory size.
-     */
-    Cdr_DllAPI Cdr& deserialize_array(
-            std::int16_t* short_t,
-            std::size_t num_elements);
-
-    /*!
-     * @brief This function deserializes an array of unsigned longs.
-     * @param ulong_t The variable that will store the array of unsigned longs read from the buffer.
-     * @param num_elements Number of the elements in the array.
-     * @return Reference to the eprosima::fastcdr::Cdr object.
-     * @exception exception::NotEnoughMemoryException This exception is thrown when trying to deserialize a position that exceeds the internal memory size.
-     */
-    TEMPLATE_SPEC
-    Cdr& deserialize_array(
-            std::uint32_t* ulong_t,
-            std::size_t num_elements)
-    {
-        return deserialize_array(reinterpret_cast<std::int32_t*>(ulong_t), num_elements);
-    }
-
-    /*!
-     * @brief This function deserializes an array of longs.
-     * @param long_t The variable that will store the array of longs read from the buffer.
-     * @param num_elements Number of the elements in the array.
-     * @return Reference to the eprosima::fastcdr::Cdr object.
-     * @exception exception::NotEnoughMemoryException This exception is thrown when trying to deserialize a position that exceeds the internal memory size.
-     */
-    Cdr_DllAPI Cdr& deserialize_array(
-            std::int32_t* long_t,
-            std::size_t num_elements);
-
-#if !FASTCDR_DISABLE_WSTRINGS
-    /*!
-     * @brief This function deserializes an array of wide-chars.
-     * @param wchar The variable that will store the array of wide-chars read from the buffer.
-     * @param num_elements Number of the elements in the array.
-     * @return Reference to the eprosima::fastcdr::Cdr object.
-     * @exception exception::NotEnoughMemoryException This exception is thrown when trying to deserialize a position that exceeds the internal memory size.
-     */
-    Cdr_DllAPI Cdr& deserialize_array(
-            wchar_t* wchar,
-            std::size_t num_elements);
-#endif // if !FASTCDR_DISABLE_WSTRINGS
-
-    /*!
-     * @brief This function deserializes an array of unsigned long longs.
-     * @param ulonglong_t The variable that will store the array of unsigned long longs read from the buffer.
-     * @param num_elements Number of the elements in the array.
-     * @return Reference to the eprosima::fastcdr::Cdr object.
-     * @exception exception::NotEnoughMemoryException This exception is thrown when trying to deserialize a position that exceeds the internal memory size.
-     */
-    TEMPLATE_SPEC
-    Cdr& deserialize_array(
-            std::uint64_t* ulonglong_t,
-            std::size_t num_elements)
-    {
-        return deserialize_array(reinterpret_cast<std::int64_t*>(ulonglong_t), num_elements);
-    }
-
-    /*!
-     * @brief This function deserializes an array of long longs.
-     * @param longlong_t The variable that will store the array of long longs read from the buffer.
-     * @param num_elements Number of the elements in the array.
-     * @return Reference to the eprosima::fastcdr::Cdr object.
-     * @exception exception::NotEnoughMemoryException This exception is thrown when trying to deserialize a position that exceeds the internal memory size.
-     */
-    Cdr_DllAPI Cdr& deserialize_array(
-            std::int64_t* longlong_t,
-            std::size_t num_elements);
-
-    /*!
-     * @brief This function deserializes an array of floats.
-     * @param float_t The variable that will store the array of floats read from the buffer.
-     * @param num_elements Number of the elements in the array.
-     * @return Reference to the eprosima::fastcdr::Cdr object.
-     * @exception exception::NotEnoughMemoryException This exception is thrown when trying to deserialize a position that exceeds the internal memory size.
-     */
-    Cdr_DllAPI Cdr& deserialize_array(
-            float* float_t,
-            std::size_t num_elements);
-
-    /*!
-     * @brief This function deserializes an array of doubles.
-     * @param double_t The variable that will store the array of doubles read from the buffer.
-     * @param num_elements Number of the elements in the array.
-     * @return Reference to the eprosima::fastcdr::Cdr object.
-     * @exception exception::NotEnoughMemoryException This exception is thrown when trying to deserialize a position that exceeds the internal memory size.
-     */
-    Cdr_DllAPI Cdr& deserialize_array(
-            double* double_t,
-            std::size_t num_elements);
-
-    /*!
-     * @brief This function deserializes an array of long doubles.
-     * @param ldouble_t The variable that will store the array of long doubles read from the buffer.
-     * @param num_elements Number of the elements in the array.
-     * @return Reference to the eprosima::fastcdr::Cdr object.
-     * @exception exception::NotEnoughMemoryException This exception is thrown when trying to deserialize a position that exceeds the internal memory size.
-     * @note Due to internal representation differences, WIN32 and *NIX like systems are not compatible.
-     */
-    Cdr_DllAPI Cdr& deserialize_array(
-            long double* ldouble_t,
-            std::size_t num_elements);
-
-    /*!
-     * @brief This function deserializes an array of booleans.
-     * @param bool_t The variable that will store the array of booleans read from the buffer.
-     * @param num_elements Number of the elements in the array.
-     * @return Reference to the eprosima::fastcdr::Cdr object.
-     * @exception exception::NotEnoughMemoryException This exception is thrown when trying to deserialize a position that exceeds the internal memory size.
-     */
-    Cdr_DllAPI Cdr& deserialize_array(
-            bool* bool_t,
-            std::size_t num_elements);
-
-    /*!
-     * @brief Decodes an array of primitives on a std::vector.
-     *
-     * std::vector must have allocated the number of element of the array.
-     *
-     * @param[out] value Reference to the std::vector where the array will be stored after decoding from the buffer.
-     * @return Reference to the eprosima::fastcdr::Cdr object.
-     * @exception exception::NotEnoughMemoryException This exception is thrown when trying to decode from a buffer
-     * position that exceeds the internal memory size.
-     */
-    template<class _T, typename std::enable_if<std::is_enum<_T>::value ||
-            std::is_arithmetic<_T>::value>::type* = nullptr>
-    Cdr& deserialize_array(
-            std::vector<_T>& value)
-    {
-        deserialize_array(value.data(), value.size());
-
-        return *this;
-    }
-
-    /*!
-     * @brief Decodes an array of non-primitives on a std::vector.
-     *
-     * std::vector must have allocated the number of element of the array.
-     *
-     * @param[out] value Reference to the std::vector where the array will be stored after decoding from the buffer.
-     * @return Reference to the eprosima::fastcdr::Cdr object.
-     * @exception exception::NotEnoughMemoryException This exception is thrown when trying to decode from a buffer
-     * position that exceeds the internal memory size.
-     */
-    template<class _T, typename std::enable_if<!std::is_enum<_T>::value &&
-            !std::is_arithmetic<_T>::value>::type* = nullptr>
-    Cdr& deserialize_array(
-            std::vector<_T>& value)
-    {
-        state state_before_error(*this);
-
-        if (CdrVersion::XCDRv2 == cdr_version_)
-        {
-            std::uint32_t dheader {0};
-            deserialize_framing(dheader);
-
-            if ((end_ - offset_) < dheader)
-            {
-                set_state(state_before_error);
-                throw exception::NotEnoughMemoryException(
-                          exception::NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
-            }
-
-            std::uint32_t count {0};
-            auto last_offset = offset_;
-            last_offset += dheader;
-            try
-            {
-                while (last_offset - offset_ > 0 && count < value.size())
-                {
-                    deserialize_array(&value.data()[count], 1);
-                    ++count;
-                }
-            }
-            catch (exception::Exception& ex)
-            {
-                set_state(state_before_error);
-                ex.raise();
-            }
-            catch (...)
-            {
-                set_state(state_before_error);
-                throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
-            }
-
-            if (offset_ != last_offset)
-            {
-                set_state(state_before_error);
-                throw exception::BadParamException("Member size greater than size specified by DHEADER");
-            }
-        }
-        else
-        {
-            return deserialize_array(value.data(), value.size());
-        }
-
-        return *this;
-    }
-
-    /*!
-     * @brief Decodes an array of non-primitives on a std::vector with a different endianness.
-     *
-     * std::vector must have allocated the number of element of the array.
-     *
-     * @param[out] value Reference to the std::vector where the array will be stored after decoding from the buffer.
-     * @param[in] endianness Endianness that will be used in the serialization of this value.
-     * @return Reference to the eprosima::fastcdr::Cdr object.
-     * @exception exception::NotEnoughMemoryException This exception is thrown when trying to decode from a buffer
-     * position that exceeds the internal memory size.
-     */
->>>>>>> 416eedf (Extend try-catch with generic exception (#371))
     template<class _T>
     Cdr& deserializeSequence(
             _T*& sequence_t,
@@ -4872,193 +3406,16 @@ public:
         }
         catch (eprosima::fastcdr::exception::Exception& ex)
         {
-<<<<<<< HEAD
             free(sequence_t);
-=======
-            swap_bytes_ = aux_swap;
-            ex.raise();
-        }
-        catch (...)
-        {
-            swap_bytes_ = aux_swap;
-            throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
-        }
-
-        return *this;
-    }
-
-    /*!
-     * @brief Decodes an array of booleans on a std::vector.
-     *
-     * std::vector must have allocated the number of element of the array.
-     *
-     * @param[out] value Reference to the std::vector where the array will be stored after decoding from the buffer.
-     * @return Reference to the eprosima::fastcdr::Cdr object.
-     * @exception exception::NotEnoughMemoryException This exception is thrown when trying to encode into a buffer
-     * position that exceeds the internal memory size.
-     */
-    TEMPLATE_SPEC
-    Cdr& deserialize_array(
-            std::vector<bool>& value)
-    {
-        deserialize_bool_array(value);
-
-        return *this;
-    }
-
-    /*!
-     * @brief This function template deserializes a raw sequence of non-primitives.
-     * This function allocates memory to store the sequence. The user pointer will be set to point this allocated memory.
-     * The user will have to free this allocated memory using free()
-     * @param sequence_t The pointer that will store the sequence read from the buffer.
-     * @param num_elements This variable return the number of elements of the sequence.
-     * @return Reference to the eprosima::fastcdr::Cdr object.
-     * @exception exception::NotEnoughMemoryException This exception is thrown when trying to deserialize a position that exceeds the internal memory size.
-     */
-    template<class _T, typename std::enable_if<!std::is_enum<_T>::value &&
-            !std::is_arithmetic<_T>::value>::type* = nullptr>
-    Cdr& deserialize_sequence(
-            _T*& sequence_t,
-            std::size_t& num_elements)
-    {
-        std::uint32_t sequence_length {0};
-        state state_before_error(*this);
-
-        if (CdrVersion::XCDRv2 == cdr_version_)
-        {
-            std::uint32_t dheader {0};
-            deserialize_framing(dheader);
-
-            if (((end_ - offset_) < dheader) || (dheader < 4))
-            {
-                set_state(state_before_error);
-                throw exception::NotEnoughMemoryException(
-                          exception::NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
-            }
-
-            auto last_offset = offset_;
-            last_offset += dheader;
-
-            deserialize_framing(sequence_length);
-            if (0 == sequence_length)
-            {
-                sequence_t = NULL;
-                num_elements = 0;
-                return *this;
-            }
-
-            if ((last_offset - offset_) < sequence_length)
-            {
-                set_state(state_before_error);
-                throw exception::NotEnoughMemoryException(
-                          exception::NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
-            }
-
-            try
-            {
-                sequence_t = reinterpret_cast<_T*>(std::calloc(sequence_length, sizeof(_T)));
-
-                std::uint32_t count {0};
-                while (last_offset - offset_ > 0 && count < sequence_length)
-                {
-                    deserialize(sequence_t[count]);
-                    ++count;
-                }
-
-                if (last_offset - offset_ != 0)
-                {
-                    throw exception::BadParamException("Member size greater than size specified by DHEADER");
-                }
-            }
-            catch (exception::Exception& ex)
-            {
-                std::free(sequence_t);
-                sequence_t = NULL;
-                set_state(state_before_error);
-                ex.raise();
-            }
-            catch (...)
-            {
-                std::free(sequence_t);
-                sequence_t = NULL;
-                set_state(state_before_error);
-                throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
-            }
-        }
-        else
-        {
-            deserialize_framing(sequence_length);
-
-            if ((end_ - offset_) < sequence_length)
-            {
-                set_state(state_before_error);
-                throw exception::NotEnoughMemoryException(
-                          exception::NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
-            }
-
-            try
-            {
-                sequence_t = reinterpret_cast<_T*>(std::calloc(sequence_length, sizeof(_T)));
-                deserialize_array(sequence_t, sequence_length);
-            }
-            catch (exception::Exception& ex)
-            {
-                std::free(sequence_t);
-                sequence_t = NULL;
-                set_state(state_before_error);
-                ex.raise();
-            }
-            catch (...)
-            {
-                std::free(sequence_t);
-                sequence_t = NULL;
-                set_state(state_before_error);
-                throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
-            }
-        }
-
-        num_elements = sequence_length;
-        return *this;
-    }
-
-    /*!
-     * @brief This function template deserializes a raw sequence of primitives.
-     * This function allocates memory to store the sequence. The user pointer will be set to point this allocated memory.
-     * The user will have to free this allocated memory using free()
-     * @param sequence_t The pointer that will store the sequence read from the buffer.
-     * @param num_elements This variable return the number of elements of the sequence.
-     * @return Reference to the eprosima::fastcdr::Cdr object.
-     * @exception exception::NotEnoughMemoryException This exception is thrown when trying to deserialize a position that exceeds the internal memory size.
-     */
-    template<class _T, typename std::enable_if<std::is_enum<_T>::value ||
-            std::is_arithmetic<_T>::value>::type* = nullptr>
-    Cdr& deserialize_sequence(
-            _T*& sequence_t,
-            std::size_t& num_elements)
-    {
-        std::uint32_t sequence_length = 0;
-        state state_before_error(*this);
-
-        deserialize_framing(sequence_length);
-
-        try
-        {
-            sequence_t = reinterpret_cast<_T*>(std::calloc(sequence_length, sizeof(_T)));
-            deserialize_array(sequence_t, sequence_length);
-        }
-        catch (exception::Exception& ex)
-        {
-            std::free(sequence_t);
->>>>>>> 416eedf (Extend try-catch with generic exception (#371))
             sequence_t = NULL;
             setState(state_before_error);
             ex.raise();
         }
         catch (...)
         {
-            std::free(sequence_t);
+            free(sequence_t);
             sequence_t = NULL;
-            set_state(state_before_error);
+            setState(state_before_error);
             throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
         }
 
@@ -5135,7 +3492,7 @@ public:
         }
         catch (...)
         {
-            swap_bytes_ = aux_swap;
+            m_swapBytes = auxSwap;
             throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
         }
 

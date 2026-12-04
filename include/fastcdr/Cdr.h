@@ -412,6 +412,11 @@ public:
             swap_bytes_ = aux_swap;
             ex.raise();
         }
+        catch (...)
+        {
+            swap_bytes_ = aux_swap;
+            throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
+        }
 
         return *this;
     }
@@ -777,6 +782,11 @@ public:
             set_state(dheader_state);
             ex.raise();
         }
+        catch (...)
+        {
+            set_state(dheader_state);
+            throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
+        }
 
         set_xcdrv2_dheader(dheader_state);
 
@@ -806,6 +816,11 @@ public:
         {
             set_state(state_before_error);
             ex.raise();
+        }
+        catch (...)
+        {
+            set_state(state_before_error);
+            throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
         }
 
         if (CdrVersion::XCDRv2 == cdr_version_)
@@ -857,6 +872,11 @@ public:
             set_state(dheader_state);
             ex.raise();
         }
+        catch (...)
+        {
+            set_state(dheader_state);
+            throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
+        }
 
         set_xcdrv2_dheader(dheader_state);
 
@@ -890,6 +910,11 @@ public:
         {
             set_state(state_);
             ex.raise();
+        }
+        catch (...)
+        {
+            set_state(state_);
+            throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
         }
 
         if (CdrVersion::XCDRv2 == cdr_version_)
@@ -986,6 +1011,11 @@ public:
         {
             swap_bytes_ = aux_swap;
             ex.raise();
+        }
+        catch (...)
+        {
+            swap_bytes_ = aux_swap;
+            throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
         }
 
         return *this;
@@ -1289,6 +1319,11 @@ public:
             swap_bytes_ = aux_swap;
             ex.raise();
         }
+        catch (...)
+        {
+            swap_bytes_ = aux_swap;
+            throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
+        }
 
         return *this;
     }
@@ -1335,6 +1370,11 @@ public:
             set_state(dheader_state);
             ex.raise();
         }
+        catch (...)
+        {
+            set_state(dheader_state);
+            throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
+        }
 
         set_xcdrv2_dheader(dheader_state);
 
@@ -1366,6 +1406,11 @@ public:
         {
             set_state(state_before_error);
             ex.raise();
+        }
+        catch (...)
+        {
+            set_state(state_before_error);
+            throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
         }
 
         if (CdrVersion::XCDRv2 == cdr_version_)
@@ -1403,6 +1448,11 @@ public:
         {
             swap_bytes_ = aux_swap;
             ex.raise();
+        }
+        catch (...)
+        {
+            swap_bytes_ = aux_swap;
+            throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
         }
 
         return *this;
@@ -1452,6 +1502,11 @@ public:
         {
             swap_bytes_ = aux_swap;
             ex.raise();
+        }
+        catch (...)
+        {
+            swap_bytes_ = aux_swap;
+            throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
         }
 
         return *this;
@@ -1843,6 +1898,11 @@ public:
                 set_state(state_before_error);
                 ex.raise();
             }
+            catch (...)
+            {
+                set_state(state_before_error);
+                throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
+            }
 
             if (last_offset - offset_ != 0)
             {
@@ -1918,6 +1978,11 @@ public:
                     set_state(state_before_error);
                     ex.raise();
                 }
+                catch (...)
+                {
+                    set_state(state_before_error);
+                    throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
+                }
             }
 
             if (last_offset - offset_ != 0)
@@ -1952,6 +2017,11 @@ public:
             {
                 set_state(state_before_error);
                 ex.raise();
+            }
+            catch (...)
+            {
+                set_state(state_before_error);
+                throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
             }
         }
 
@@ -1996,6 +2066,11 @@ public:
         {
             set_state(state_before_error);
             ex.raise();
+        }
+        catch (...)
+        {
+            set_state(state_before_error);
+            throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
         }
 
         return *this;
@@ -2065,6 +2140,11 @@ public:
                 set_state(state_before_error);
                 ex.raise();
             }
+            catch (...)
+            {
+                set_state(state_before_error);
+                throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
+            }
 
             if (last_offset - offset_ != 0)
             {
@@ -2093,6 +2173,11 @@ public:
             {
                 set_state(state_before_error);
                 ex.raise();
+            }
+            catch (...)
+            {
+                set_state(state_before_error);
+                throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
             }
         }
 
@@ -2134,6 +2219,11 @@ public:
         {
             set_state(state_);
             ex.raise();
+        }
+        catch (...)
+        {
+            set_state(state_);
+            throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
         }
 
         map_t = std::move(map);
@@ -2238,6 +2328,11 @@ public:
         {
             swap_bytes_ = aux_swap;
             ex.raise();
+        }
+        catch (...)
+        {
+            swap_bytes_ = aux_swap;
+            throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
         }
 
         return *this;
@@ -2483,6 +2578,11 @@ public:
                 set_state(state_before_error);
                 ex.raise();
             }
+            catch (...)
+            {
+                set_state(state_before_error);
+                throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
+            }
 
             if (offset_ != last_offset)
             {
@@ -2527,6 +2627,11 @@ public:
         {
             swap_bytes_ = aux_swap;
             ex.raise();
+        }
+        catch (...)
+        {
+            swap_bytes_ = aux_swap;
+            throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
         }
 
         return *this;
@@ -2622,6 +2727,13 @@ public:
                 set_state(state_before_error);
                 ex.raise();
             }
+            catch (...)
+            {
+                free(sequence_t);
+                sequence_t = NULL;
+                set_state(state_before_error);
+                throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
+            }
         }
         else
         {
@@ -2645,6 +2757,13 @@ public:
                 sequence_t = NULL;
                 set_state(state_before_error);
                 ex.raise();
+            }
+            catch (...)
+            {
+                free(sequence_t);
+                sequence_t = NULL;
+                set_state(state_before_error);
+                throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
             }
         }
 
@@ -2684,6 +2803,13 @@ public:
             set_state(state_before_error);
             ex.raise();
         }
+        catch (...)
+        {
+            free(sequence_t);
+            sequence_t = NULL;
+            set_state(state_before_error);
+            throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
+        }
 
         num_elements = sequence_length;
         return *this;
@@ -2718,6 +2844,11 @@ public:
         {
             swap_bytes_ = aux_swap;
             ex.raise();
+        }
+        catch (...)
+        {
+            swap_bytes_ = aux_swap;
+            throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
         }
 
         return *this;

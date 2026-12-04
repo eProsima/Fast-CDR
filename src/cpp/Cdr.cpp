@@ -117,6 +117,11 @@ Cdr& Cdr::read_encapsulation()
         setState(state_before_error);
         ex.raise();
     }
+    catch (...)
+    {
+        set_state(state_before_error);
+        throw NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
+    }
 
     resetAlignment();
     return *this;
@@ -146,6 +151,11 @@ Cdr& Cdr::serialize_encapsulation()
         setState(state_before_error);
         ex.raise();
     }
+    catch (...)
+    {
+        set_state(state_before_error);
+        throw NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
+    }
 
     try
     {
@@ -158,6 +168,11 @@ Cdr& Cdr::serialize_encapsulation()
     {
         setState(state_before_error);
         ex.raise();
+    }
+    catch (...)
+    {
+        set_state(state_before_error);
+        throw NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
     }
 
     resetAlignment();
@@ -2721,15 +2736,83 @@ Cdr& Cdr::deserializeStringSequence(
 
     try
     {
+<<<<<<< HEAD
         sequence_t = new std::string[seqLength];
         deserializeArray(sequence_t, seqLength);
+=======
+        std::uint32_t dheader {0};
+        deserialize_framing(dheader);
+
+        auto offset = offset_;
+
+        deserialize_framing(sequence_length);
+
+        sequence_t = nullptr;
+
+        try
+        {
+            sequence_t = new std::string[sequence_length];
+
+            std::uint32_t count {0};
+            while (offset_ - offset < dheader && count < sequence_length)
+            {
+                deserialize(sequence_t[count]);
+                ++count;
+            }
+
+            if (offset_ - offset != dheader)
+            {
+                throw BadParamException("Member size greater than size specified by DHEADER");
+            }
+        }
+        catch (exception::Exception& ex)
+        {
+            delete [] sequence_t;
+            sequence_t = nullptr;
+            ex.raise();
+        }
+        catch (...)
+        {
+            delete [] sequence_t;
+            sequence_t = nullptr;
+            throw NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
+        }
+>>>>>>> 416eedf (Extend try-catch with generic exception (#371))
     }
     catch (eprosima::fastcdr::exception::Exception& ex)
     {
+<<<<<<< HEAD
         delete [] sequence_t;
         sequence_t = NULL;
         setState(state_before_error);
         ex.raise();
+=======
+        state state_before_error(*this);
+
+        deserialize_framing(sequence_length);
+
+        sequence_t = nullptr;
+
+        try
+        {
+            sequence_t = new std::string[sequence_length];
+            deserialize_array(sequence_t, sequence_length);
+        }
+        catch (exception::Exception& ex)
+        {
+            delete [] sequence_t;
+            sequence_t = nullptr;
+            set_state(state_before_error);
+            ex.raise();
+        }
+        catch (...)
+        {
+            delete [] sequence_t;
+            sequence_t = nullptr;
+            set_state(state_before_error);
+            throw NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
+        }
+>>>>>>> 416eedf (Extend try-catch with generic exception (#371))
     }
 
     numElements = seqLength;
@@ -2747,15 +2830,83 @@ Cdr& Cdr::deserializeWStringSequence(
 
     try
     {
+<<<<<<< HEAD
         sequence_t = new std::wstring[seqLength];
         deserializeArray(sequence_t, seqLength);
+=======
+        std::uint32_t dheader {0};
+        deserialize_framing(dheader);
+
+        auto offset = offset_;
+
+        deserialize_framing(sequence_length);
+
+        sequence_t = nullptr;
+
+        try
+        {
+            sequence_t = new std::wstring[sequence_length];
+
+            std::uint32_t count {0};
+            while (offset_ - offset < dheader && count < sequence_length)
+            {
+                deserialize(sequence_t[count]);
+                ++count;
+            }
+
+            if (offset_ - offset != dheader)
+            {
+                throw BadParamException("Member size greater than size specified by DHEADER");
+            }
+        }
+        catch (exception::Exception& ex)
+        {
+            delete [] sequence_t;
+            sequence_t = nullptr;
+            ex.raise();
+        }
+        catch (...)
+        {
+            delete [] sequence_t;
+            sequence_t = nullptr;
+            throw NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
+        }
+>>>>>>> 416eedf (Extend try-catch with generic exception (#371))
     }
     catch (eprosima::fastcdr::exception::Exception& ex)
     {
+<<<<<<< HEAD
         delete [] sequence_t;
         sequence_t = NULL;
         setState(state_before_error);
         ex.raise();
+=======
+        state state_before_error(*this);
+
+        deserialize_framing(sequence_length);
+
+        sequence_t = nullptr;
+
+        try
+        {
+            sequence_t = new std::wstring[sequence_length];
+            deserialize_array(sequence_t, sequence_length);
+        }
+        catch (exception::Exception& ex)
+        {
+            delete [] sequence_t;
+            sequence_t = nullptr;
+            set_state(state_before_error);
+            ex.raise();
+        }
+        catch (...)
+        {
+            delete [] sequence_t;
+            sequence_t = nullptr;
+            set_state(state_before_error);
+            throw NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
+        }
+>>>>>>> 416eedf (Extend try-catch with generic exception (#371))
     }
 
     numElements = seqLength;

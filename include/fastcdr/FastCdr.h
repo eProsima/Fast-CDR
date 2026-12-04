@@ -2002,7 +2002,7 @@ public:
         }
         catch (...)
         {
-            std::free(sequence_t);
+            free(sequence_t);
             sequence_t = NULL;
             set_state(state_before_error);
             throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");

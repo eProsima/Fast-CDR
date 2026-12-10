@@ -507,6 +507,11 @@ void Cdr::set_state(
     offset_ >> current_state.offset_;
     origin_ >> current_state.origin_;
     swap_bytes_ = current_state.swap_bytes_;
+#if FASTCDR_IS_BIG_ENDIAN_TARGET
+    endianness_ = swap_bytes_ ? LITTLE_ENDIANNESS : BIG_ENDIANNESS;
+#else
+    endianness_ = swap_bytes_ ? BIG_ENDIANNESS : LITTLE_ENDIANNESS;
+#endif // if FASTCDR_IS_BIG_ENDIAN_TARGET
     last_data_size_ = current_state.last_data_size_;
     next_member_id_ = current_state.next_member_id_;
 }

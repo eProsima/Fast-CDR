@@ -34,6 +34,7 @@ namespace fastcdr {
  * @brief This class offers an interface to serialize/deserialize some basic types using a modified CDR protocol inside a eprosima::FastBuffer.
  * This modified CDR protocol provides a serialization mechanism much faster than common CDR protocol, because it doesn't use alignment.
  * @ingroup FASTCDRAPIREFERENCE
+ * @deprecated This class has been deprecated and will be removed on major version 3. Use eprosima::fastcdr::Cdr instead.
  */
 class Cdr_DllAPI FastCdr
 {
@@ -73,7 +74,9 @@ public:
      * the assigned buffer.
      *
      * @param cdr_buffer A reference to the buffer that contains (or will contain) the CDR representation.
+     * @deprecated FastCdr has been deprecated and will be removed on major version 3. Use eprosima::fastcdr::Cdr instead.
      */
+    FASTCDR_DEPRECATED_UNTIL(3, FastCdr, "Use eprosima::fastcdr::Cdr instead.")
     FastCdr(
             FastBuffer& cdr_buffer);
 

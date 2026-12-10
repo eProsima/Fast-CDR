@@ -194,7 +194,6 @@ function(set_common_compile_options target)
         target_compile_options(${target} PRIVATE /W4)
     else()
         target_compile_options(${target} PRIVATE -Wall
-            -Wno-error=deprecated-declarations
             -Wextra
             -Wshadow
             $<$<COMPILE_LANGUAGE:CXX>:-Wnon-virtual-dtor>

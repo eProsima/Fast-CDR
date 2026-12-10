@@ -7549,3 +7549,148 @@ TEST(FastCDRTests, EmptyStringSerializationSize)
         });
     EXPECT_EQ(cdr_ser.get_serialized_data_length(), 5u);
 }
+
+TEST(CDRTests, SetStateRestoresEndiannessForExplicitDeserialize)
+{
+    const Cdr::Endianness endiannesses[2] = {Cdr::LITTLE_ENDIANNESS, Cdr::BIG_ENDIANNESS};
+    // Big-endian 0x00000010 (16) followed by little-endian 0x01020304.
+    char raw[8] = {0x00, 0x00, 0x00, 0x10, 0x04, 0x03, 0x02, 0x01};
+
+    for (Cdr::Endianness initial_endianness : endiannesses)
+    {
+        const Cdr::Endianness other_endianness =
+                (initial_endianness == Cdr::LITTLE_ENDIANNESS) ? Cdr::BIG_ENDIANNESS : Cdr::LITTLE_ENDIANNESS;
+
+        FastBuffer fb(raw, sizeof(raw));
+        Cdr cdr(fb, initial_endianness, CdrVersion::CORBA_CDR);
+        Cdr::state saved = cdr.get_state();
+
+        ASSERT_TRUE(cdr.jump(4));
+        cdr.change_endianness(other_endianness);
+        ASSERT_EQ(cdr.endianness(), other_endianness);
+
+        cdr.set_state(saved);
+        EXPECT_EQ(cdr.endianness(), initial_endianness);
+
+        std::uint32_t be_val = 0;
+        std::uint32_t le_val = 0;
+        cdr.deserialize(be_val, Cdr::BIG_ENDIANNESS);
+        cdr.deserialize(le_val, Cdr::LITTLE_ENDIANNESS);
+        EXPECT_EQ(be_val, 16u);
+        EXPECT_EQ(le_val, 0x01020304u);
+
+        cdr.set_state(saved);
+        cdr.change_endianness(other_endianness);
+        EXPECT_EQ(cdr.endianness(), other_endianness);
+        std::uint32_t switched_val = 0;
+        cdr.deserialize(switched_val);
+        EXPECT_EQ(switched_val, (other_endianness == Cdr::BIG_ENDIANNESS) ? 16u : 0x10000000u);
+    }
+}
+
+TEST(CDRTests, SetStateRestoresEndiannessForExplicitSerialize)
+{
+    const Cdr::Endianness endiannesses[2] = {Cdr::LITTLE_ENDIANNESS, Cdr::BIG_ENDIANNESS};
+
+    for (Cdr::Endianness initial_endianness : endiannesses)
+    {
+        const Cdr::Endianness other_endianness =
+                (initial_endianness == Cdr::LITTLE_ENDIANNESS) ? Cdr::BIG_ENDIANNESS : Cdr::LITTLE_ENDIANNESS;
+
+        char raw[8] = {};
+        FastBuffer fb(raw, sizeof(raw));
+        Cdr cdr(fb, initial_endianness, CdrVersion::CORBA_CDR);
+        Cdr::state saved = cdr.get_state();
+
+        ASSERT_TRUE(cdr.jump(4));
+        cdr.change_endianness(other_endianness);
+        ASSERT_EQ(cdr.endianness(), other_endianness);
+
+        cdr.set_state(saved);
+        EXPECT_EQ(cdr.endianness(), initial_endianness);
+
+        const std::uint32_t val = 0x01020304u;
+        cdr.serialize(val, Cdr::BIG_ENDIANNESS);
+        cdr.serialize(val, Cdr::LITTLE_ENDIANNESS);
+
+        EXPECT_EQ(static_cast<std::uint8_t>(raw[0]), 0x01u);
+        EXPECT_EQ(static_cast<std::uint8_t>(raw[1]), 0x02u);
+        EXPECT_EQ(static_cast<std::uint8_t>(raw[2]), 0x03u);
+        EXPECT_EQ(static_cast<std::uint8_t>(raw[3]), 0x04u);
+        EXPECT_EQ(static_cast<std::uint8_t>(raw[4]), 0x04u);
+        EXPECT_EQ(static_cast<std::uint8_t>(raw[5]), 0x03u);
+        EXPECT_EQ(static_cast<std::uint8_t>(raw[6]), 0x02u);
+        EXPECT_EQ(static_cast<std::uint8_t>(raw[7]), 0x01u);
+    }
+}
+
+TEST(CDRTests, ReadEncapsulationErrorRestoresEndianness)
+{
+    const Cdr::Endianness endiannesses[2] = {Cdr::LITTLE_ENDIANNESS, Cdr::BIG_ENDIANNESS};
+
+    for (Cdr::Endianness initial_endianness : endiannesses)
+    {
+        // First byte 0x00; second byte flips endianness bit (0xFE=BE, 0xFF=LE) with invalid encoding flag.
+        const std::uint8_t bad_encap = static_cast<std::uint8_t>(
+            (initial_endianness == Cdr::LITTLE_ENDIANNESS) ? 0xFEu : 0xFFu);
+        char raw[4] = {0x00, static_cast<char>(bad_encap), 0x00, 0x00};
+        FastBuffer fb(raw, sizeof(raw));
+        Cdr cdr(fb, initial_endianness, CdrVersion::XCDRv2);
+
+        EXPECT_THROW(cdr.read_encapsulation(), BadParamException);
+        EXPECT_EQ(cdr.endianness(), initial_endianness);
+
+        std::uint32_t val = 0;
+        cdr.deserialize(val, Cdr::BIG_ENDIANNESS);
+        EXPECT_EQ(val, static_cast<std::uint32_t>(bad_encap) << 16);
+    }
+}
+
+TEST(CDRTests, ExplicitEndiannessPreservesStreamEndiannessAcrossInternalSetState)
+{
+    const Cdr::Endianness endiannesses[2] = {Cdr::LITTLE_ENDIANNESS, Cdr::BIG_ENDIANNESS};
+
+    for (Cdr::Endianness initial_endianness : endiannesses)
+    {
+        const Cdr::Endianness other_endianness =
+                (initial_endianness == Cdr::LITTLE_ENDIANNESS) ? Cdr::BIG_ENDIANNESS : Cdr::LITTLE_ENDIANNESS;
+
+        // XCDRv2 sequence of strings writes a DHEADER via internal set_state().
+        char buf[64] = {};
+        FastBuffer fb(buf, sizeof(buf));
+        Cdr ser(fb, initial_endianness, CdrVersion::XCDRv2);
+        const std::vector<std::string> input = {"abc"};
+        ser.serialize(input, other_endianness);
+        EXPECT_EQ(ser.endianness(), initial_endianness);
+
+        const std::uint32_t marker = 0x01020304u;
+        ser.serialize(marker, Cdr::BIG_ENDIANNESS);
+        EXPECT_EQ(ser.endianness(), initial_endianness);
+
+        Cdr des(fb, initial_endianness, CdrVersion::XCDRv2);
+        std::vector<std::string> output;
+        des.deserialize(output, other_endianness);
+        EXPECT_EQ(des.endianness(), initial_endianness);
+        EXPECT_EQ(output, input);
+
+        std::uint32_t marker_out = 0;
+        des.deserialize(marker_out, Cdr::BIG_ENDIANNESS);
+        EXPECT_EQ(marker_out, marker);
+
+        // Error rollback inside deserialize(std::string, other_endianness) also calls set_state().
+        char trunc_buf[4] = {};
+        FastBuffer trunc_fb(trunc_buf, sizeof(trunc_buf));
+        Cdr trunc_ser(trunc_fb, other_endianness, CdrVersion::XCDRv2);
+        const std::uint32_t trunc_len = 100u;
+        trunc_ser << trunc_len;
+
+        Cdr trunc_des(trunc_fb, initial_endianness, CdrVersion::XCDRv2);
+        std::string s;
+        EXPECT_THROW(trunc_des.deserialize(s, other_endianness), NotEnoughMemoryException);
+        EXPECT_EQ(trunc_des.endianness(), initial_endianness);
+
+        std::uint32_t len_out = 0;
+        trunc_des.deserialize(len_out, other_endianness);
+        EXPECT_EQ(len_out, 100u);
+    }
+}

@@ -34,6 +34,9 @@ gtest_discover_tests(ArrayAsSTDVectorTests)
 set(UNITTESTS_SOURCE SimpleTest.cpp ResizeTest.cpp)
 add_executable(UnitTests ${UNITTESTS_SOURCE})
 set_common_compile_options(UnitTests)
+# Tests still exercise the deprecated FastCdr class.
+# MSVC cannot exclude a single warning from /WX, so C4996 (deprecated) is disabled.
+target_compile_options(UnitTests PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/wd4996>)
 target_link_libraries(UnitTests fastcdr GTest::gtest_main)
 gtest_discover_tests(UnitTests)
 
@@ -44,6 +47,9 @@ if(STRICT_BOOL)
     add_executable(BoolStrictTests BoolStrictTest.cpp)
     set_common_compile_options(BoolStrictTests)
     target_compile_definitions(BoolStrictTests PRIVATE FASTCDR_STRICT_BOOL)
+    # Tests still exercise the deprecated FastCdr class.
+    # MSVC cannot exclude a single warning from /WX, so C4996 (deprecated) is disabled.
+    target_compile_options(BoolStrictTests PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/wd4996>)
     target_link_libraries(BoolStrictTests fastcdr GTest::gtest_main)
     gtest_discover_tests(BoolStrictTests)
 endif()

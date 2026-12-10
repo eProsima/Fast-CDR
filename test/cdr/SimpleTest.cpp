@@ -7632,7 +7632,7 @@ TEST(CDRTests, ReadEncapsulationErrorRestoresEndianness)
     {
         // First byte 0x00; second byte flips endianness bit (0xFE=BE, 0xFF=LE) with invalid encoding flag.
         const std::uint8_t bad_encap = static_cast<std::uint8_t>(
-                (initial_endianness == Cdr::LITTLE_ENDIANNESS) ? 0xFEu : 0xFFu);
+            (initial_endianness == Cdr::LITTLE_ENDIANNESS) ? 0xFEu : 0xFFu);
         char raw[4] = {0x00, static_cast<char>(bad_encap), 0x00, 0x00};
         FastBuffer fb(raw, sizeof(raw));
         Cdr cdr(fb, initial_endianness, CdrVersion::XCDRv2);

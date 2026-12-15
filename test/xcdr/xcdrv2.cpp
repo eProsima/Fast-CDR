@@ -302,6 +302,77 @@ TEST(XCdrv2PLTest, exception_long_header)
     //}
 }
 
+/*!
+ * @test Test an appendable structure whose member ends beyond the size given by its DHEADER.
+ * @code{.idl}
+ * @appendable
+ * struct AppendableStruct
+ * {
+ *     long value;
+ * };
+ * @endcode
+ */
+TEST(XCdrv2Test, delimit_member_beyond_dheader)
+{
+    char buffer[] {
+        0x00, 0x09, 0x00, 0x00, // Encapsulation (DELIMIT_CDR2, little endian)
+        0x02, 0x00, 0x00, 0x00, // DHEADER: 2 bytes, but the long needs 4
+        0x2A, 0x00, 0x00, 0x00  // long
+    };
+    FastBuffer fast_buffer(buffer, sizeof(buffer));
+    Cdr cdr(fast_buffer, Cdr::DEFAULT_ENDIAN, CdrVersion::XCDRv2);
+    cdr.read_encapsulation();
+    int32_t value {0};
+    EXPECT_THROW(cdr.deserialize_type(EncodingAlgorithmFlag::DELIMIT_CDR2,
+            [&](Cdr& cdr_inner, const MemberId&) -> bool
+            {
+                cdr_inner >> value;
+                return true;
+            }), exception::BadParamException);
+}
+
+/*!
+ * @test Test an exception is thrown when the member size computed from the length code and the NEXTINT of a member
+ * header of a mutable structure overflows.
+ * The stream contains member 1, which the decoding type does not know.
+ * @code{.idl}
+ * @mutable
+ * struct MutableLong
+ * {
+ *     long value;
+ * };
+ * @endcode
+ */
+TEST(XCdrv2Test, pl_cdr2_member_size_overflow)
+{
+    char buffer[] {
+        0x00, 0x0B, 0x00, 0x00, // Encapsulation (PL_CDR2, little endian)
+        0x08, 0x00, 0x00, 0x00, // DHEADER
+        0x01, 0x00, 0x00, 0x70, // EMHEADER (LC 7, unknown id 1)
+        0x00, 0x00, 0x00, 0x20  // NEXTINT: 0x20000000 elements of 8 bytes, so the size overflows to 4
+    };
+    FastBuffer fast_buffer(buffer, sizeof(buffer));
+    Cdr cdr(fast_buffer, Cdr::DEFAULT_ENDIAN, CdrVersion::XCDRv2);
+    cdr.read_encapsulation();
+    int32_t value {0};
+    EXPECT_THROW(cdr.deserialize_type(EncodingAlgorithmFlag::PL_CDR2,
+            [&](Cdr& cdr_inner, const MemberId& mid) -> bool
+            {
+                bool ret_value = true;
+                switch (mid.id)
+                {
+                    case 0:
+                        cdr_inner >> value;
+                        break;
+                    default:
+                        ret_value = false;
+                        break;
+                }
+
+                return ret_value;
+            }), exception::NotEnoughMemoryException);
+}
+
 INSTANTIATE_TEST_SUITE_P(
     XCdrTest,
     XCdrv2Test,

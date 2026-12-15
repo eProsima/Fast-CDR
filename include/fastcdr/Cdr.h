@@ -459,22 +459,29 @@ public:
             Endianness endianness)
     {
         bool aux_swap = swap_bytes_;
-        swap_bytes_ = (swap_bytes_ && (static_cast<Endianness>(endianness_) == endianness)) ||
-                (!swap_bytes_ && (static_cast<Endianness>(endianness_) != endianness));
+        std::uint8_t aux_endianness = endianness_;
+        if (endianness_ != endianness)
+        {
+            swap_bytes_ = !swap_bytes_;
+            endianness_ = endianness;
+        }
 
         try
         {
             serialize(value);
             swap_bytes_ = aux_swap;
+            endianness_ = aux_endianness;
         }
         catch (exception::Exception& ex)
         {
             swap_bytes_ = aux_swap;
+            endianness_ = aux_endianness;
             ex.raise();
         }
         catch (...)
         {
             swap_bytes_ = aux_swap;
+            endianness_ = aux_endianness;
             throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
         }
 
@@ -1066,22 +1073,29 @@ public:
             Endianness endianness)
     {
         bool aux_swap = swap_bytes_;
-        swap_bytes_ = (swap_bytes_ && (static_cast<Endianness>(endianness_) == endianness)) ||
-                (!swap_bytes_ && (static_cast<Endianness>(endianness_) != endianness));
+        std::uint8_t aux_endianness = endianness_;
+        if (endianness_ != endianness)
+        {
+            swap_bytes_ = !swap_bytes_;
+            endianness_ = endianness;
+        }
 
         try
         {
             serialize_array(type_t, num_elements);
             swap_bytes_ = aux_swap;
+            endianness_ = aux_endianness;
         }
         catch (exception::Exception& ex)
         {
             swap_bytes_ = aux_swap;
+            endianness_ = aux_endianness;
             ex.raise();
         }
         catch (...)
         {
             swap_bytes_ = aux_swap;
+            endianness_ = aux_endianness;
             throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
         }
 
@@ -1378,22 +1392,29 @@ public:
             Endianness endianness)
     {
         bool aux_swap = swap_bytes_;
-        swap_bytes_ = (swap_bytes_ && (static_cast<Endianness>(endianness_) == endianness)) ||
-                (!swap_bytes_ && (static_cast<Endianness>(endianness_) != endianness));
+        std::uint8_t aux_endianness = endianness_;
+        if (endianness_ != endianness)
+        {
+            swap_bytes_ = !swap_bytes_;
+            endianness_ = endianness;
+        }
 
         try
         {
             serialize_array(value);
             swap_bytes_ = aux_swap;
+            endianness_ = aux_endianness;
         }
         catch (exception::Exception& ex)
         {
             swap_bytes_ = aux_swap;
+            endianness_ = aux_endianness;
             ex.raise();
         }
         catch (...)
         {
             swap_bytes_ = aux_swap;
+            endianness_ = aux_endianness;
             throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
         }
 
@@ -1508,22 +1529,29 @@ public:
             Endianness endianness)
     {
         bool aux_swap = swap_bytes_;
-        swap_bytes_ = (swap_bytes_ && (static_cast<Endianness>(endianness_) == endianness)) ||
-                (!swap_bytes_ && (static_cast<Endianness>(endianness_) != endianness));
+        std::uint8_t aux_endianness = endianness_;
+        if (endianness_ != endianness)
+        {
+            swap_bytes_ = !swap_bytes_;
+            endianness_ = endianness;
+        }
 
         try
         {
             serialize_sequence(sequence_t, num_elements);
             swap_bytes_ = aux_swap;
+            endianness_ = aux_endianness;
         }
         catch (exception::Exception& ex)
         {
             swap_bytes_ = aux_swap;
+            endianness_ = aux_endianness;
             ex.raise();
         }
         catch (...)
         {
             swap_bytes_ = aux_swap;
+            endianness_ = aux_endianness;
             throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
         }
 
@@ -1562,22 +1590,29 @@ public:
             Endianness endianness)
     {
         bool aux_swap = swap_bytes_;
-        swap_bytes_ = (swap_bytes_ && (static_cast<Endianness>(endianness_) == endianness)) ||
-                (!swap_bytes_ && (static_cast<Endianness>(endianness_) != endianness));
+        std::uint8_t aux_endianness = endianness_;
+        if (endianness_ != endianness)
+        {
+            swap_bytes_ = !swap_bytes_;
+            endianness_ = endianness;
+        }
 
         try
         {
             deserialize(value);
             swap_bytes_ = aux_swap;
+            endianness_ = aux_endianness;
         }
         catch (exception::Exception& ex)
         {
             swap_bytes_ = aux_swap;
+            endianness_ = aux_endianness;
             ex.raise();
         }
         catch (...)
         {
             swap_bytes_ = aux_swap;
+            endianness_ = aux_endianness;
             throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
         }
 
@@ -3125,22 +3160,29 @@ public:
             Endianness endianness)
     {
         bool aux_swap = swap_bytes_;
-        swap_bytes_ = (swap_bytes_ && (static_cast<Endianness>(endianness_) == endianness)) ||
-                (!swap_bytes_ && (static_cast<Endianness>(endianness_) != endianness));
+        std::uint8_t aux_endianness = endianness_;
+        if (endianness_ != endianness)
+        {
+            swap_bytes_ = !swap_bytes_;
+            endianness_ = endianness;
+        }
 
         try
         {
             deserialize_array(type_t, num_elements);
             swap_bytes_ = aux_swap;
+            endianness_ = aux_endianness;
         }
         catch (exception::Exception& ex)
         {
             swap_bytes_ = aux_swap;
+            endianness_ = aux_endianness;
             ex.raise();
         }
         catch (...)
         {
             swap_bytes_ = aux_swap;
+            endianness_ = aux_endianness;
             throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
         }
 
@@ -3426,22 +3468,29 @@ public:
             Endianness endianness)
     {
         bool aux_swap = swap_bytes_;
-        swap_bytes_ = (swap_bytes_ && (static_cast<Endianness>(endianness_) == endianness)) ||
-                (!swap_bytes_ && (static_cast<Endianness>(endianness_) != endianness));
+        std::uint8_t aux_endianness = endianness_;
+        if (endianness_ != endianness)
+        {
+            swap_bytes_ = !swap_bytes_;
+            endianness_ = endianness;
+        }
 
         try
         {
             deserialize_array(value);
             swap_bytes_ = aux_swap;
+            endianness_ = aux_endianness;
         }
         catch (exception::Exception& ex)
         {
             swap_bytes_ = aux_swap;
+            endianness_ = aux_endianness;
             ex.raise();
         }
         catch (...)
         {
             swap_bytes_ = aux_swap;
+            endianness_ = aux_endianness;
             throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
         }
 
@@ -3643,22 +3692,29 @@ public:
             Endianness endianness)
     {
         bool aux_swap = swap_bytes_;
-        swap_bytes_ = (swap_bytes_ && (static_cast<Endianness>(endianness_) == endianness)) ||
-                (!swap_bytes_ && (static_cast<Endianness>(endianness_) != endianness));
+        std::uint8_t aux_endianness = endianness_;
+        if (endianness_ != endianness)
+        {
+            swap_bytes_ = !swap_bytes_;
+            endianness_ = endianness;
+        }
 
         try
         {
             deserialize_sequence(sequence_t, num_elements);
             swap_bytes_ = aux_swap;
+            endianness_ = aux_endianness;
         }
         catch (exception::Exception& ex)
         {
             swap_bytes_ = aux_swap;
+            endianness_ = aux_endianness;
             ex.raise();
         }
         catch (...)
         {
             swap_bytes_ = aux_swap;
+            endianness_ = aux_endianness;
             throw exception::NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
         }
 

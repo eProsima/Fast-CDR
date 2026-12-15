@@ -33,7 +33,7 @@ class XCdrv2Test : public ::testing::TestWithParam<std::tuple<EncodingAlgorithmF
 {
 };
 
-class XCdrv2PLTest : public ::testing::TestWithParam< Cdr::XCdrHeaderSelection>
+class XCdrv2PLTest : public ::testing::TestWithParam<Cdr::XCdrHeaderSelection>
 {
 };
 

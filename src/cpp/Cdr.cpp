@@ -117,6 +117,11 @@ Cdr& Cdr::read_encapsulation()
         setState(state_before_error);
         ex.raise();
     }
+    catch (...)
+    {
+        setState(state_before_error);
+        throw NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
+    }
 
     resetAlignment();
     return *this;
@@ -146,6 +151,11 @@ Cdr& Cdr::serialize_encapsulation()
         setState(state_before_error);
         ex.raise();
     }
+    catch (...)
+    {
+        setState(state_before_error);
+        throw NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
+    }
 
     try
     {
@@ -158,6 +168,11 @@ Cdr& Cdr::serialize_encapsulation()
     {
         setState(state_before_error);
         ex.raise();
+    }
+    catch (...)
+    {
+        setState(state_before_error);
+        throw NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
     }
 
     resetAlignment();
@@ -335,6 +350,11 @@ Cdr& Cdr::serialize(
         m_swapBytes = auxSwap;
         ex.raise();
     }
+    catch (...)
+    {
+        m_swapBytes = auxSwap;
+        throw NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
+    }
 
     return *this;
 }
@@ -390,6 +410,11 @@ Cdr& Cdr::serialize(
     {
         m_swapBytes = auxSwap;
         ex.raise();
+    }
+    catch (...)
+    {
+        m_swapBytes = auxSwap;
+        throw NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
     }
 
     return *this;
@@ -451,6 +476,11 @@ Cdr& Cdr::serialize(
         m_swapBytes = auxSwap;
         ex.raise();
     }
+    catch (...)
+    {
+        m_swapBytes = auxSwap;
+        throw NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
+    }
 
     return *this;
 }
@@ -506,6 +536,11 @@ Cdr& Cdr::serialize(
     {
         m_swapBytes = auxSwap;
         ex.raise();
+    }
+    catch (...)
+    {
+        m_swapBytes = auxSwap;
+        throw NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
     }
 
     return *this;
@@ -566,6 +601,11 @@ Cdr& Cdr::serialize(
     {
         m_swapBytes = auxSwap;
         ex.raise();
+    }
+    catch (...)
+    {
+        m_swapBytes = auxSwap;
+        throw NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
     }
 
     return *this;
@@ -676,6 +716,11 @@ Cdr& Cdr::serialize(
     {
         m_swapBytes = auxSwap;
         ex.raise();
+    }
+    catch (...)
+    {
+        m_swapBytes = auxSwap;
+        throw NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
     }
 
     return *this;
@@ -817,6 +862,11 @@ Cdr& Cdr::serialize(
         m_swapBytes = auxSwap;
         ex.raise();
     }
+    catch (...)
+    {
+        m_swapBytes = auxSwap;
+        throw NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
+    }
 
     return *this;
 }
@@ -837,6 +887,11 @@ Cdr& Cdr::serialize(
     {
         m_swapBytes = auxSwap;
         ex.raise();
+    }
+    catch (...)
+    {
+        m_swapBytes = auxSwap;
+        throw NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
     }
 
     return *this;
@@ -954,6 +1009,11 @@ Cdr& Cdr::serializeArray(
         m_swapBytes = auxSwap;
         ex.raise();
     }
+    catch (...)
+    {
+        m_swapBytes = auxSwap;
+        throw NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
+    }
 
     return *this;
 }
@@ -1025,6 +1085,11 @@ Cdr& Cdr::serializeArray(
         m_swapBytes = auxSwap;
         ex.raise();
     }
+    catch (...)
+    {
+        m_swapBytes = auxSwap;
+        throw NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
+    }
 
     return *this;
 }
@@ -1062,6 +1127,11 @@ Cdr& Cdr::serializeArray(
     {
         m_swapBytes = auxSwap;
         ex.raise();
+    }
+    catch (...)
+    {
+        m_swapBytes = auxSwap;
+        throw NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
     }
 
     return *this;
@@ -1138,6 +1208,11 @@ Cdr& Cdr::serializeArray(
         m_swapBytes = auxSwap;
         ex.raise();
     }
+    catch (...)
+    {
+        m_swapBytes = auxSwap;
+        throw NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
+    }
 
     return *this;
 }
@@ -1208,6 +1283,11 @@ Cdr& Cdr::serializeArray(
     {
         m_swapBytes = auxSwap;
         ex.raise();
+    }
+    catch (...)
+    {
+        m_swapBytes = auxSwap;
+        throw NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
     }
 
     return *this;
@@ -1283,6 +1363,11 @@ Cdr& Cdr::serializeArray(
     {
         m_swapBytes = auxSwap;
         ex.raise();
+    }
+    catch (...)
+    {
+        m_swapBytes = auxSwap;
+        throw NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
     }
 
     return *this;
@@ -1429,6 +1514,11 @@ Cdr& Cdr::serializeArray(
         m_swapBytes = auxSwap;
         ex.raise();
     }
+    catch (...)
+    {
+        m_swapBytes = auxSwap;
+        throw NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
+    }
 
     return *this;
 }
@@ -1498,6 +1588,11 @@ Cdr& Cdr::deserialize(
         m_swapBytes = auxSwap;
         ex.raise();
     }
+    catch (...)
+    {
+        m_swapBytes = auxSwap;
+        throw NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
+    }
 
     return *this;
 }
@@ -1553,6 +1648,11 @@ Cdr& Cdr::deserialize(
     {
         m_swapBytes = auxSwap;
         ex.raise();
+    }
+    catch (...)
+    {
+        m_swapBytes = auxSwap;
+        throw NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
     }
 
     return *this;
@@ -1614,6 +1714,11 @@ Cdr& Cdr::deserialize(
         m_swapBytes = auxSwap;
         ex.raise();
     }
+    catch (...)
+    {
+        m_swapBytes = auxSwap;
+        throw NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
+    }
 
     return *this;
 }
@@ -1669,6 +1774,11 @@ Cdr& Cdr::deserialize(
     {
         m_swapBytes = auxSwap;
         ex.raise();
+    }
+    catch (...)
+    {
+        m_swapBytes = auxSwap;
+        throw NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
     }
 
     return *this;
@@ -1729,6 +1839,11 @@ Cdr& Cdr::deserialize(
     {
         m_swapBytes = auxSwap;
         ex.raise();
+    }
+    catch (...)
+    {
+        m_swapBytes = auxSwap;
+        throw NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
     }
 
     return *this;
@@ -1832,6 +1947,11 @@ Cdr& Cdr::deserialize(
     {
         m_swapBytes = auxSwap;
         ex.raise();
+    }
+    catch (...)
+    {
+        m_swapBytes = auxSwap;
+        throw NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
     }
 
     return *this;
@@ -1953,6 +2073,11 @@ Cdr& Cdr::deserialize(
         m_swapBytes = auxSwap;
         ex.raise();
     }
+    catch (...)
+    {
+        m_swapBytes = auxSwap;
+        throw NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
+    }
 
     return *this;
 }
@@ -1973,6 +2098,11 @@ Cdr& Cdr::deserialize(
     {
         m_swapBytes = auxSwap;
         ex.raise();
+    }
+    catch (...)
+    {
+        m_swapBytes = auxSwap;
+        throw NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
     }
 
     return *this;
@@ -2158,6 +2288,11 @@ Cdr& Cdr::deserializeArray(
         m_swapBytes = auxSwap;
         ex.raise();
     }
+    catch (...)
+    {
+        m_swapBytes = auxSwap;
+        throw NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
+    }
 
     return *this;
 }
@@ -2229,6 +2364,11 @@ Cdr& Cdr::deserializeArray(
         m_swapBytes = auxSwap;
         ex.raise();
     }
+    catch (...)
+    {
+        m_swapBytes = auxSwap;
+        throw NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
+    }
 
     return *this;
 }
@@ -2268,6 +2408,11 @@ Cdr& Cdr::deserializeArray(
     {
         m_swapBytes = auxSwap;
         ex.raise();
+    }
+    catch (...)
+    {
+        m_swapBytes = auxSwap;
+        throw NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
     }
 
     return *this;
@@ -2344,6 +2489,11 @@ Cdr& Cdr::deserializeArray(
         m_swapBytes = auxSwap;
         ex.raise();
     }
+    catch (...)
+    {
+        m_swapBytes = auxSwap;
+        throw NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
+    }
 
     return *this;
 }
@@ -2414,6 +2564,11 @@ Cdr& Cdr::deserializeArray(
     {
         m_swapBytes = auxSwap;
         ex.raise();
+    }
+    catch (...)
+    {
+        m_swapBytes = auxSwap;
+        throw NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
     }
 
     return *this;
@@ -2489,6 +2644,11 @@ Cdr& Cdr::deserializeArray(
     {
         m_swapBytes = auxSwap;
         ex.raise();
+    }
+    catch (...)
+    {
+        m_swapBytes = auxSwap;
+        throw NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
     }
 
     return *this;
@@ -2627,6 +2787,11 @@ Cdr& Cdr::deserializeArray(
         m_swapBytes = auxSwap;
         ex.raise();
     }
+    catch (...)
+    {
+        m_swapBytes = auxSwap;
+        throw NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
+    }
 
     return *this;
 }
@@ -2719,6 +2884,8 @@ Cdr& Cdr::deserializeStringSequence(
 
     deserialize(seqLength);
 
+    sequence_t = NULL;
+
     try
     {
         sequence_t = new std::string[seqLength];
@@ -2730,6 +2897,13 @@ Cdr& Cdr::deserializeStringSequence(
         sequence_t = NULL;
         setState(state_before_error);
         ex.raise();
+    }
+    catch (...)
+    {
+        delete [] sequence_t;
+        sequence_t = NULL;
+        setState(state_before_error);
+        throw NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
     }
 
     numElements = seqLength;
@@ -2745,6 +2919,8 @@ Cdr& Cdr::deserializeWStringSequence(
 
     deserialize(seqLength);
 
+    sequence_t = NULL;
+
     try
     {
         sequence_t = new std::wstring[seqLength];
@@ -2756,6 +2932,13 @@ Cdr& Cdr::deserializeWStringSequence(
         sequence_t = NULL;
         setState(state_before_error);
         ex.raise();
+    }
+    catch (...)
+    {
+        delete [] sequence_t;
+        sequence_t = NULL;
+        setState(state_before_error);
+        throw NotEnoughMemoryException("Unexpected exception while accessing the buffer stream");
     }
 
     numElements = seqLength;

@@ -28,10 +28,11 @@ const Cdr::Endianness Cdr::DEFAULT_ENDIAN = BIG_ENDIANNESS;
 const Cdr::Endianness Cdr::DEFAULT_ENDIAN = LITTLE_ENDIANNESS;
 #endif // if FASTCDR_IS_BIG_ENDIAN_TARGET
 
-constexpr uint16_t PID_EXTENDED = 0x3F01;
-constexpr uint16_t PID_EXTENDED_LENGTH = 0x8;
-constexpr uint16_t PID_SENTINEL = 0x3F02;
-constexpr uint16_t PID_SENTINEL_LENGTH = 0x0;
+constexpr std::uint16_t PID_EXTENDED = 0x3F01;
+constexpr std::uint16_t PID_EXTENDED_LENGTH = 0x8;
+constexpr std::uint16_t PID_SENTINEL = 0x3F02;
+constexpr std::uint16_t PID_SENTINEL_LENGTH = 0x0;
+constexpr std::uint16_t PID_IGNORE = 0x3F03;
 
 constexpr uint8_t operator ""_8u(
         unsigned long long int value)
@@ -284,6 +285,11 @@ Cdr& Cdr::read_encapsulation()
 
                 if (0 == alignment)
                 {
+                    // The padding bytes must be in the buffer
+                    if ((end_ - offset_) < option_align)
+                    {
+                        throw NotEnoughMemoryException(NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
+                    }
                     end_ -= option_align;
                 }
             }
@@ -1528,8 +1534,9 @@ Cdr& Cdr::deserialize(
 Cdr& Cdr::deserialize(
         long double& ldouble_t)
 {
-    size_t align = alignment(align64_);
-    size_t size_aligned = sizeof(ldouble_t) + align;
+    std::size_t align = alignment(align64_);
+    // Fix for Windows ( long doubles only store 8 bytes )
+    std::size_t size_aligned = 16 + align;
 
     if ((end_ - offset_) >= size_aligned)
     {
@@ -1678,7 +1685,7 @@ Cdr& Cdr::deserialize(
         string_t = nullptr;
         return *this;
     }
-    else if ((end_ - offset_) >= (length * 2))
+    else if ((end_ - offset_) / 2 >= length)
     {
         // Save last datasize.
         last_data_size_ = sizeof(uint16_t);
@@ -1732,13 +1739,12 @@ const std::wstring Cdr::read_wstring(
     state state_(*this);
 
     *this >> length;
-    uint32_t bytes_length = length * 2;
 
-    if (bytes_length == 0)
+    if (length == 0)
     {
         return ret_value;
     }
-    else if ((end_ - offset_) >= bytes_length)
+    else if (length <= (end_ - offset_) / 2)
     {
         // Save last datasize.
         last_data_size_ = sizeof(uint16_t);
@@ -2639,12 +2645,33 @@ bool Cdr::xcdr1_deserialize_member_header(
         Cdr::state& current_state)
 {
     bool ret_value = true;
-    make_alignment(alignment(4));
-    uint16_t flags_and_member_id = 0;
-    deserialize(flags_and_member_id);
-    member_id.must_understand = (flags_and_member_id & 0x4000);
-    uint16_t id = (flags_and_member_id & 0x3FFF);
+    std::uint16_t id = 0;
 
+    // Parameters with PID_IGNORE must be skipped
+    do
+    {
+        // The alignment bytes must be in the buffer
+        const std::size_t align = alignment(4);
+        if ((end_ - offset_) < align)
+        {
+            throw NotEnoughMemoryException(NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
+        }
+        make_alignment(align);
+        std::uint16_t flags_and_member_id = 0;
+        deserialize(flags_and_member_id);
+        member_id.must_understand = (flags_and_member_id & 0x4000);
+        id = (flags_and_member_id & 0x3FFF);
+
+        if (PID_IGNORE == id)
+        {
+            std::uint16_t size = 0;
+            deserialize(size);
+            if (!skip(size))
+            {
+                throw NotEnoughMemoryException(NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
+            }
+        }
+    } while (PID_IGNORE == id);
 
     if (PID_EXTENDED > id)
     {
@@ -2680,6 +2707,11 @@ bool Cdr::xcdr1_deserialize_member_header(
         }
         current_state.member_size_ = size;
         ret_value = false;
+    }
+    else
+    {
+        // Member identifiers from 0x3F04 to 0x3FFF are reserved for future use
+        throw BadParamException("Reserved member identifier");
     }
 
     return ret_value;
@@ -3210,9 +3242,15 @@ void Cdr::xcdr2_deserialize_member_header(
     }
     else
     {
-        uint32_t size = 0;
+        std::uint32_t size = 0;
         deserialize(size);
-        current_state.member_size_ = 4 + (size * (5 == lc ? 1 : (6 == lc ? 4 : 8)));
+        const std::uint32_t multiplier {5 == lc ? 1u : (6 == lc ? 4u : 8u)};
+        // The elements must be in the buffer
+        if ((end_ - offset_) / multiplier < size)
+        {
+            throw NotEnoughMemoryException(NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
+        }
+        current_state.member_size_ = 4 + (size * multiplier);
         current_state.header_serialized_ = XCdrHeaderSelection::SHORT_HEADER; // Avoid take into account DHEADER after.
         offset_ -= sizeof(uint32_t);
     }
@@ -3315,7 +3353,10 @@ Cdr& Cdr::xcdr1_deserialize_type(
                 }
                 else
                 {
-                    jump(current_state.member_size_);
+                    if (!skip(current_state.member_size_))
+                    {
+                        throw NotEnoughMemoryException(NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
+                    }
                 }
             }
 
@@ -3327,8 +3368,11 @@ Cdr& Cdr::xcdr1_deserialize_type(
                           "Member size provided by member header is lower than real decoded member size");
             }
 
-            // Skip unused bytes
-            offset_ += (member_size - diff);
+            // Skip unused bytes, which must be in the buffer
+            if (!skip(member_size - diff))
+            {
+                throw NotEnoughMemoryException(NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
+            }
         }
     }
     else
@@ -3385,7 +3429,10 @@ Cdr& Cdr::xcdr2_deserialize_type(
                     }
                     else
                     {
-                        jump(current_state.member_size_);
+                        if (!skip(current_state.member_size_))
+                        {
+                            throw NotEnoughMemoryException(NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
+                        }
                     }
                 }
 
@@ -3411,8 +3458,15 @@ Cdr& Cdr::xcdr2_deserialize_type(
             {
                 ++next_member_id_.id;
             }
-            size_t jump_size = dheader - (offset_ - current_state.offset_);
-            jump(jump_size);
+            if (offset_ - current_state.offset_ > dheader)
+            {
+                throw BadParamException("Member size greater than size specified by DHEADER");
+            }
+            std::size_t jump_size = dheader - (offset_ - current_state.offset_);
+            if (!skip(jump_size))
+            {
+                throw NotEnoughMemoryException(NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
+            }
 
             next_member_id_ = current_state.next_member_id_;
         }

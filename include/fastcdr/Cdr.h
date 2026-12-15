@@ -2980,8 +2980,12 @@ public:
                           "Member size provided by member header is lower than real decoded member size");
             }
 
-            // Skip unused bytes
-            offset_ += (member_size - diff);
+            // Skip unused bytes, which must be in the buffer
+            if (!skip(member_size - diff))
+            {
+                throw exception::NotEnoughMemoryException(
+                          exception::NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
+            }
         }
         else
         {
@@ -3025,8 +3029,12 @@ public:
                           "Member size provided by member header is lower than real decoded member size");
             }
 
-            // Skip unused bytes
-            offset_ += (member_size - diff);
+            // Skip unused bytes, which must be in the buffer
+            if (!skip(member_size - diff))
+            {
+                throw exception::NotEnoughMemoryException(
+                          exception::NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
+            }
         }
         else
         {
@@ -3327,6 +3335,23 @@ private:
     {
         offset_ += align;
         last_data_size_ = 0;
+    }
+
+    /*!
+     * @brief Moves the read position forward when decoding. Unlike jump(), it never resizes the buffer.
+     * @param num_bytes The number of bytes to be skipped.
+     * @return false if there are not enough bytes in the buffer.
+     */
+    inline bool skip(
+            std::size_t num_bytes)
+    {
+        if ((end_ - offset_) < num_bytes)
+        {
+            return false;
+        }
+        offset_ += num_bytes;
+        last_data_size_ = 0;
+        return true;
     }
 
     /*!

@@ -19,6 +19,8 @@
 #include <stdio.h>
 #include <limits>
 #include <iostream>
+#include <cstring>
+#include <vector>
 
 #include <gtest/gtest.h>
 
@@ -4905,4 +4907,87 @@ TEST(CDRResizeTests, ReserveBuffer)
     FastBuffer buffer2(&raw_buffer[0], 10);
     EXPECT_EQ(false, buffer2.reserve(100));
     EXPECT_EQ(10u, buffer2.getBufferSize());
+}
+
+/*!
+ * @test Test that skipping an unknown member of a mutable structure never grows a buffer that owns its memory, when the
+ * member size provided by the member header is greater than the remaining bytes in the buffer.
+ * Both XCDRv1 (PL_CDR) and XCDRv2 (PL_CDR2) are tested.
+ */
+TEST(CDRResizeTests, PreventResizeDeserializing)
+{
+    struct TestCase
+    {
+        Cdr::Endianness endianness;
+        CdrVersion cdr_version;
+        EncodingAlgorithmFlag encoding;
+        std::vector<char> buffer;
+    };
+
+    std::vector<TestCase> fail_cases {
+        {Cdr::Endianness::BIG_ENDIANNESS, CdrVersion::XCDRv1, EncodingAlgorithmFlag::PL_CDR, {
+             0x00, 0x02, 0x00, 0x00, // Encapsulation
+             0x3F, 0x01, 0x00, 0x08, // LongMemberHeader
+             0x00, 0x00, 0x00, 0x01, // Member ID and flags (unknown id 1)
+             0x00, 0x01, 0x00, 0x00, // Size (0x10000)
+             0x00, 0x00, 0x00, 0x2A, // Unknown member data
+             0x3F, 0x02, 0x00, 0x00  // Sentinel
+         }},
+        {Cdr::Endianness::LITTLE_ENDIANNESS, CdrVersion::XCDRv1, EncodingAlgorithmFlag::PL_CDR, {
+             0x00, 0x03, 0x00, 0x00, // Encapsulation
+             0x01, 0x3F, 0x08, 0x00, // LongMemberHeader
+             0x01, 0x00, 0x00, 0x00, // Member ID and flags (unknown id 1)
+             0x00, 0x00, 0x01, 0x00, // Size (0x10000)
+             0x2A, 0x00, 0x00, 0x00, // Unknown member data
+             0x02, 0x3F, 0x00, 0x00  // Sentinel
+         }},
+        {Cdr::Endianness::BIG_ENDIANNESS, CdrVersion::XCDRv2, EncodingAlgorithmFlag::PL_CDR2, {
+             0x00, 0x0A, 0x00, 0x00, // Encapsulation
+             0x00, 0x00, 0x00, 0x0C, // DHEADER
+             0x40, 0x00, 0x00, 0x01, // EMHEADER (LC 4, unknown id 1)
+             0x00, 0x01, 0x00, 0x00, // NEXTINT (size 0x10000)
+             0x00, 0x00, 0x00, 0x2A  // Unknown member data
+         }},
+        {Cdr::Endianness::LITTLE_ENDIANNESS, CdrVersion::XCDRv2, EncodingAlgorithmFlag::PL_CDR2, {
+             0x00, 0x0B, 0x00, 0x00, // Encapsulation
+             0x0C, 0x00, 0x00, 0x00, // DHEADER
+             0x01, 0x00, 0x00, 0x40, // EMHEADER (LC 4, unknown id 1)
+             0x00, 0x00, 0x01, 0x00, // NEXTINT (size 0x10000)
+             0x2A, 0x00, 0x00, 0x00  // Unknown member data
+         }}
+    };
+
+    for (auto& test_case : fail_cases)
+    {
+        // The buffer owns its memory, so jump() could grow it.
+        FastBuffer fast_buffer;
+        ASSERT_TRUE(fast_buffer.reserve(test_case.buffer.size()));
+        std::memcpy(fast_buffer.getBuffer(), test_case.buffer.data(), test_case.buffer.size());
+        Cdr cdr(fast_buffer, test_case.endianness, test_case.cdr_version);
+
+        cdr.read_encapsulation();
+        ASSERT_EQ(cdr.get_encoding_flag(), test_case.encoding);
+        ASSERT_EQ(cdr.endianness(), test_case.endianness);
+
+        std::size_t initialBufferSize = fast_buffer.getBufferSize();
+
+        int32_t long_value {0};
+        EXPECT_THROW(cdr.deserialize_type(test_case.encoding, [&](Cdr& cdr_inner, const MemberId& mid)->bool
+                {
+                    bool ret_value = true;
+
+                    switch (mid.id)
+                    {
+                        case 0:
+                            cdr_inner >> long_value;
+                            break;
+                        default:
+                            ret_value = false;
+                    }
+
+                    return ret_value;
+                }), exception::NotEnoughMemoryException);
+
+        EXPECT_EQ(initialBufferSize, fast_buffer.getBufferSize());
+    }
 }

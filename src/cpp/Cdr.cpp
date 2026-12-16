@@ -1853,7 +1853,8 @@ Cdr& Cdr::deserialize(
         long double& ldouble_t)
 {
     size_t align = alignment(ALIGNMENT_LONG_DOUBLE);
-    size_t sizeAligned = sizeof(ldouble_t) + align;
+    // Fix for Windows ( long doubles only store 8 bytes )
+    size_t sizeAligned = 16 + align;
 
     if ((m_lastPosition - m_currentPosition) >= sizeAligned)
     {
@@ -2030,7 +2031,8 @@ Cdr& Cdr::deserialize(
         string_t = NULL;
         return *this;
     }
-    else if ((m_lastPosition - m_currentPosition) >= length)
+    // Each element takes 4 bytes in the buffer.
+    else if (length <= (m_lastPosition - m_currentPosition) / 4)
     {
         // Save last datasize.
         m_lastDataSize = 4;
@@ -2146,13 +2148,13 @@ const std::wstring Cdr::readWString(
     state state_(*this);
 
     *this >> length;
-    uint32_t bytesLength = length * 4;
 
-    if (bytesLength == 0)
+    // Compare the number of elements instead of the bytes length to avoid overflow.
+    if (length == 0)
     {
         return returnedValue;
     }
-    else if ((m_lastPosition - m_currentPosition) >= bytesLength)
+    else if (length <= (m_lastPosition - m_currentPosition) / 4)
     {
         // Save last datasize.
         m_lastDataSize = sizeof(uint32_t);

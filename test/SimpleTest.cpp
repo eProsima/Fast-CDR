@@ -6962,3 +6962,36 @@ TEST(FastCDRTests, ZeroSequenceAtTheEnd)
         cdr_des_bool >> value >> bool_zero_sequence;
     });
 }
+
+TEST(CDRTests, LongDoubleNotEnoughMemory)
+{
+    // A long double is always encoded in 16 bytes, even on platforms where it is stored in 8 bytes.
+    char buffer[8] {0};
+    FastBuffer fast_buffer(buffer, sizeof(buffer));
+    Cdr cdr(fast_buffer);
+    long double value {0};
+    EXPECT_THROW(cdr >> value, NotEnoughMemoryException);
+}
+
+TEST(CDRTests, WStringLengthOverflow)
+{
+    // A length of 0x40000000 characters overflows to 0 bytes when computed as a 32-bit value, but the
+    // buffer holds no characters. It must be refused instead of being decoded as an empty string.
+    char buffer[] {0x00, 0x00, 0x00, 0x40};
+    FastBuffer fast_buffer(buffer, sizeof(buffer));
+    Cdr cdr(fast_buffer, Cdr::LITTLE_ENDIANNESS);
+    std::wstring value;
+    EXPECT_THROW(cdr >> value, NotEnoughMemoryException);
+}
+
+TEST(CDRTests, CWStringNotEnoughMemory)
+{
+    // Each character of a wide string takes 4 bytes in the buffer. A length of 2 characters followed by
+    // only 4 bytes must be refused instead of reading 4 bytes past the end of the buffer.
+    char buffer[] {0x02, 0x00, 0x00, 0x00, 0x41, 0x00, 0x00, 0x00};
+    FastBuffer fast_buffer(buffer, sizeof(buffer));
+    Cdr cdr(fast_buffer, Cdr::LITTLE_ENDIANNESS);
+    wchar_t* value {nullptr};
+    EXPECT_THROW(cdr.deserialize(value), NotEnoughMemoryException);
+    EXPECT_EQ(nullptr, value);
+}

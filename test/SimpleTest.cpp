@@ -20,6 +20,8 @@
 #include <fastcdr/exceptions/NotEnoughMemoryException.h>
 
 #include <stdio.h>
+#include <cfloat>
+#include <cstring>
 #include <limits>
 #include <iostream>
 
@@ -557,6 +559,53 @@ TEST(CDRTests, LongDouble)
     check_no_space(ldouble_tt);
 }
 
+// An x87 80-bit long double stored in 16 bytes has 6 bytes of padding with indeterminate contents. They must be
+// serialized as zeros, or two equal values could be serialized differently (and get different key hashes).
+TEST(CDRTests, LongDoublePaddingIsSerializedAsZeros)
+{
+#if LDBL_MANT_DIG != 64 || FASTCDR_SIZEOF_LONG_DOUBLE != 16 || \
+    (FASTCDR_HAVE_FLOAT128 && FASTCDR_SIZEOF_LONG_DOUBLE < 16)
+    GTEST_SKIP() << "long double has no padding on this platform";
+#else
+    // Two values, with their padding filled with 0xAA.
+    const long double values[2] {1.5L, -3.25L};
+    long double dirty_values[2];
+    std::memset(dirty_values, 0xAA, sizeof(dirty_values));
+    std::memcpy(&dirty_values[0], &values[0], 10);
+    std::memcpy(&dirty_values[1], &values[1], 10);
+
+    for (Cdr::Endianness endianness : {Cdr::LITTLE_ENDIANNESS, Cdr::BIG_ENDIANNESS})
+    {
+        char buffer[48];
+        std::memset(buffer, 0x55, sizeof(buffer));
+        FastBuffer fast_buffer(buffer, sizeof(buffer));
+        Cdr cdr(fast_buffer, endianness, Cdr::CORBA_CDR);
+        cdr.serialize(dirty_values[0]);
+        cdr.serializeArray(dirty_values, 2);
+        ASSERT_EQ(48u, cdr.getSerializedDataLength());
+
+        // The padding is at the end of a little endian value and at the beginning of a big endian one.
+        const std::size_t padding_begin {Cdr::LITTLE_ENDIANNESS == endianness ? 10u : 0u};
+        for (std::size_t value = 0; value < 3; ++value)
+        {
+            for (std::size_t byte = padding_begin; byte < padding_begin + 6; ++byte)
+            {
+                EXPECT_EQ(0, buffer[value * 16 + byte]) << "value " << value << ", byte " << byte;
+            }
+        }
+
+        cdr.reset();
+        long double deserialized_value {0};
+        long double deserialized_array[2] {0, 0};
+        cdr.deserialize(deserialized_value);
+        cdr.deserializeArray(deserialized_array, 2);
+        EXPECT_EQ(values[0], deserialized_value);
+        EXPECT_EQ(values[0], deserialized_array[0]);
+        EXPECT_EQ(values[1], deserialized_array[1]);
+    }
+#endif // LDBL_MANT_DIG != 64 || FASTCDR_SIZEOF_LONG_DOUBLE != 16 || ...
+}
+
 TEST(CDRTests, Boolean)
 {
     check_good_case(bool_t);
@@ -903,9 +952,9 @@ TEST(CDRTests, STDTripleArrayUnsignedLong)
     Cdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << triple_ulong_array_t;
-    });
+        {
+            cdr_ser << triple_ulong_array_t;
+        });
 
     // Deserialization.
     Cdr cdr_des(cdrbuffer);
@@ -913,9 +962,9 @@ TEST(CDRTests, STDTripleArrayUnsignedLong)
     std::array<std::array<std::array<uint32_t, 3>, 2>, 2> triple_ulong_array_value;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> triple_ulong_array_value;
-    });
+        {
+            cdr_des >> triple_ulong_array_value;
+        });
 
     EXPECT_EQ(triple_ulong_array_value, triple_ulong_array_t);
 
@@ -927,18 +976,18 @@ TEST(CDRTests, STDTripleArrayUnsignedLong)
     Cdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad << triple_ulong_array_t;
-    },
+        {
+            cdr_ser_bad << triple_ulong_array_t;
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     Cdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad >> triple_ulong_array_value;
-    },
+        {
+            cdr_des_bad >> triple_ulong_array_value;
+        },
         NotEnoughMemoryException);
 }
 
@@ -952,9 +1001,9 @@ TEST(CDRTests, SequenceOctet)
     Cdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser.serializeSequence(octet_seq_t, 5);
-    });
+        {
+            cdr_ser.serializeSequence(octet_seq_t, 5);
+        });
 
     // Deserialization.
     Cdr cdr_des(cdrbuffer);
@@ -962,9 +1011,9 @@ TEST(CDRTests, SequenceOctet)
     uint8_t* octet_seq_value = NULL; size_t octet_seq_len = 0;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des.deserializeSequence(octet_seq_value, octet_seq_len);
-    });
+        {
+            cdr_des.deserializeSequence(octet_seq_value, octet_seq_len);
+        });
 
     EXPECT_EQ(octet_seq_len, 5u);
     EXPECT_ARRAY_EQ(octet_seq_value, octet_seq_t, octet_seq_len);
@@ -979,18 +1028,18 @@ TEST(CDRTests, SequenceOctet)
     Cdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad.serializeSequence(octet_seq_t, 5);
-    },
+        {
+            cdr_ser_bad.serializeSequence(octet_seq_t, 5);
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     Cdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad.deserializeSequence(octet_seq_value, octet_seq_len);
-    },
+        {
+            cdr_des_bad.deserializeSequence(octet_seq_value, octet_seq_len);
+        },
         NotEnoughMemoryException);
 }
 
@@ -1004,9 +1053,9 @@ TEST(CDRTests, SequenceChar)
     Cdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser.serializeSequence(char_seq_t, 5);
-    });
+        {
+            cdr_ser.serializeSequence(char_seq_t, 5);
+        });
 
     // Deserialization.
     Cdr cdr_des(cdrbuffer);
@@ -1014,9 +1063,9 @@ TEST(CDRTests, SequenceChar)
     char* char_seq_value = NULL; size_t char_seq_len = 0;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des.deserializeSequence(char_seq_value, char_seq_len);
-    });
+        {
+            cdr_des.deserializeSequence(char_seq_value, char_seq_len);
+        });
 
     EXPECT_EQ(char_seq_len, 5u);
     EXPECT_ARRAY_EQ(char_seq_value, char_seq_t, char_seq_len);
@@ -1031,18 +1080,18 @@ TEST(CDRTests, SequenceChar)
     Cdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad.serializeSequence(char_seq_t, 5);
-    },
+        {
+            cdr_ser_bad.serializeSequence(char_seq_t, 5);
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     Cdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad.deserializeSequence(char_seq_value, char_seq_len);
-    },
+        {
+            cdr_des_bad.deserializeSequence(char_seq_value, char_seq_len);
+        },
         NotEnoughMemoryException);
 }
 
@@ -1056,9 +1105,9 @@ TEST(CDRTests, SequenceWChar)
     Cdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser.serializeSequence(wchar_seq_t, 5);
-    });
+        {
+            cdr_ser.serializeSequence(wchar_seq_t, 5);
+        });
 
     // Deserialization.
     Cdr cdr_des(cdrbuffer);
@@ -1066,9 +1115,9 @@ TEST(CDRTests, SequenceWChar)
     wchar_t* char_seq_value = NULL; size_t char_seq_len = 0;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des.deserializeSequence(char_seq_value, char_seq_len);
-    });
+        {
+            cdr_des.deserializeSequence(char_seq_value, char_seq_len);
+        });
 
     EXPECT_EQ(char_seq_len, 5u);
     EXPECT_ARRAY_EQ(char_seq_value, wchar_seq_t, char_seq_len);
@@ -1083,18 +1132,18 @@ TEST(CDRTests, SequenceWChar)
     Cdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad.serializeSequence(wchar_seq_t, 5);
-    },
+        {
+            cdr_ser_bad.serializeSequence(wchar_seq_t, 5);
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     Cdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad.deserializeSequence(char_seq_value, char_seq_len);
-    },
+        {
+            cdr_des_bad.deserializeSequence(char_seq_value, char_seq_len);
+        },
         NotEnoughMemoryException);
 }
 
@@ -1108,9 +1157,9 @@ TEST(CDRTests, SequenceInt8)
     Cdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser.serializeSequence(int8_seq_t, 5);
-    });
+        {
+            cdr_ser.serializeSequence(int8_seq_t, 5);
+        });
 
     // Deserialization.
     Cdr cdr_des(cdrbuffer);
@@ -1118,9 +1167,9 @@ TEST(CDRTests, SequenceInt8)
     int8_t* int8_seq_value = NULL; size_t int8_seq_len = 0;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des.deserializeSequence(int8_seq_value, int8_seq_len);
-    });
+        {
+            cdr_des.deserializeSequence(int8_seq_value, int8_seq_len);
+        });
 
     EXPECT_EQ(int8_seq_len, 5u);
     EXPECT_ARRAY_EQ(int8_seq_value, int8_seq_t, int8_seq_len);
@@ -1135,18 +1184,18 @@ TEST(CDRTests, SequenceInt8)
     Cdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad.serializeSequence(int8_seq_t, 5);
-    },
+        {
+            cdr_ser_bad.serializeSequence(int8_seq_t, 5);
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     Cdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad.deserializeSequence(int8_seq_value, int8_seq_len);
-    },
+        {
+            cdr_des_bad.deserializeSequence(int8_seq_value, int8_seq_len);
+        },
         NotEnoughMemoryException);
 }
 
@@ -1160,9 +1209,9 @@ TEST(CDRTests, SequenceUnsignedShort)
     Cdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser.serializeSequence(ushort_seq_t, 5);
-    });
+        {
+            cdr_ser.serializeSequence(ushort_seq_t, 5);
+        });
 
     // Deserialization.
     Cdr cdr_des(cdrbuffer);
@@ -1170,9 +1219,9 @@ TEST(CDRTests, SequenceUnsignedShort)
     uint16_t* ushort_seq_value = NULL; size_t ushort_seq_len = 0;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des.deserializeSequence(ushort_seq_value, ushort_seq_len);
-    });
+        {
+            cdr_des.deserializeSequence(ushort_seq_value, ushort_seq_len);
+        });
 
     EXPECT_EQ(ushort_seq_len, 5u);
     EXPECT_ARRAY_EQ(ushort_seq_value, ushort_seq_t, ushort_seq_len);
@@ -1187,18 +1236,18 @@ TEST(CDRTests, SequenceUnsignedShort)
     Cdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad.serializeSequence(ushort_seq_t, 5);
-    },
+        {
+            cdr_ser_bad.serializeSequence(ushort_seq_t, 5);
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     Cdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad.deserializeSequence(ushort_seq_value, ushort_seq_len);
-    },
+        {
+            cdr_des_bad.deserializeSequence(ushort_seq_value, ushort_seq_len);
+        },
         NotEnoughMemoryException);
 }
 
@@ -1212,9 +1261,9 @@ TEST(CDRTests, SequenceShort)
     Cdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser.serializeSequence(short_seq_t, 5);
-    });
+        {
+            cdr_ser.serializeSequence(short_seq_t, 5);
+        });
 
     // Deserialization.
     Cdr cdr_des(cdrbuffer);
@@ -1222,9 +1271,9 @@ TEST(CDRTests, SequenceShort)
     int16_t* short_seq_value = NULL; size_t short_seq_len = 0;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des.deserializeSequence(short_seq_value, short_seq_len);
-    });
+        {
+            cdr_des.deserializeSequence(short_seq_value, short_seq_len);
+        });
 
     EXPECT_EQ(short_seq_len, 5u);
     EXPECT_ARRAY_EQ(short_seq_value, short_seq_t, short_seq_len);
@@ -1239,18 +1288,18 @@ TEST(CDRTests, SequenceShort)
     Cdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad.serializeSequence(short_seq_t, 5);
-    },
+        {
+            cdr_ser_bad.serializeSequence(short_seq_t, 5);
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     Cdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad.deserializeSequence(short_seq_value, short_seq_len);
-    },
+        {
+            cdr_des_bad.deserializeSequence(short_seq_value, short_seq_len);
+        },
         NotEnoughMemoryException);
 }
 
@@ -1264,9 +1313,9 @@ TEST(CDRTests, SequenceUnsignedLong)
     Cdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser.serializeSequence(ulong_seq_t, 5);
-    });
+        {
+            cdr_ser.serializeSequence(ulong_seq_t, 5);
+        });
 
     // Deserialization.
     Cdr cdr_des(cdrbuffer);
@@ -1274,9 +1323,9 @@ TEST(CDRTests, SequenceUnsignedLong)
     uint32_t* ulong_seq_value = NULL; size_t ulong_seq_len = 0;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des.deserializeSequence(ulong_seq_value, ulong_seq_len);
-    });
+        {
+            cdr_des.deserializeSequence(ulong_seq_value, ulong_seq_len);
+        });
 
     EXPECT_EQ(ulong_seq_len, 5u);
     EXPECT_ARRAY_EQ(ulong_seq_value, ulong_seq_t, ulong_seq_len);
@@ -1291,18 +1340,18 @@ TEST(CDRTests, SequenceUnsignedLong)
     Cdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad.serializeSequence(ulong_seq_t, 5);
-    },
+        {
+            cdr_ser_bad.serializeSequence(ulong_seq_t, 5);
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     Cdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad.deserializeSequence(ulong_seq_value, ulong_seq_len);
-    },
+        {
+            cdr_des_bad.deserializeSequence(ulong_seq_value, ulong_seq_len);
+        },
         NotEnoughMemoryException);
 }
 
@@ -1316,9 +1365,9 @@ TEST(CDRTests, SequenceLong)
     Cdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser.serializeSequence(long_seq_t, 5);
-    });
+        {
+            cdr_ser.serializeSequence(long_seq_t, 5);
+        });
 
     // Deserialization.
     Cdr cdr_des(cdrbuffer);
@@ -1326,9 +1375,9 @@ TEST(CDRTests, SequenceLong)
     int32_t* long_seq_value = NULL; size_t long_seq_len = 0;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des.deserializeSequence(long_seq_value, long_seq_len);
-    });
+        {
+            cdr_des.deserializeSequence(long_seq_value, long_seq_len);
+        });
 
     EXPECT_EQ(long_seq_len, 5u);
     EXPECT_ARRAY_EQ(long_seq_value, long_seq_t, long_seq_len);
@@ -1343,18 +1392,18 @@ TEST(CDRTests, SequenceLong)
     Cdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad.serializeSequence(long_seq_t, 5);
-    },
+        {
+            cdr_ser_bad.serializeSequence(long_seq_t, 5);
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     Cdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad.deserializeSequence(long_seq_value, long_seq_len);
-    },
+        {
+            cdr_des_bad.deserializeSequence(long_seq_value, long_seq_len);
+        },
         NotEnoughMemoryException);
 }
 
@@ -1368,9 +1417,9 @@ TEST(CDRTests, SequenceUnsignedLongLong)
     Cdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser.serializeSequence(ulonglong_seq_t, 5);
-    });
+        {
+            cdr_ser.serializeSequence(ulonglong_seq_t, 5);
+        });
 
     // Deserialization.
     Cdr cdr_des(cdrbuffer);
@@ -1378,9 +1427,9 @@ TEST(CDRTests, SequenceUnsignedLongLong)
     uint64_t* ulonglong_seq_value = NULL; size_t ulonglong_seq_len = 0;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des.deserializeSequence(ulonglong_seq_value, ulonglong_seq_len);
-    });
+        {
+            cdr_des.deserializeSequence(ulonglong_seq_value, ulonglong_seq_len);
+        });
 
     EXPECT_EQ(ulonglong_seq_len, 5u);
     EXPECT_ARRAY_EQ(ulonglong_seq_value, ulonglong_seq_t, ulonglong_seq_len);
@@ -1395,18 +1444,18 @@ TEST(CDRTests, SequenceUnsignedLongLong)
     Cdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad.serializeSequence(ulonglong_seq_t, 5);
-    },
+        {
+            cdr_ser_bad.serializeSequence(ulonglong_seq_t, 5);
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     Cdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad.deserializeSequence(ulonglong_seq_value, ulonglong_seq_len);
-    },
+        {
+            cdr_des_bad.deserializeSequence(ulonglong_seq_value, ulonglong_seq_len);
+        },
         NotEnoughMemoryException);
 }
 
@@ -1420,9 +1469,9 @@ TEST(CDRTests, SequenceLongLong)
     Cdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser.serializeSequence(longlong_seq_t, 5);
-    });
+        {
+            cdr_ser.serializeSequence(longlong_seq_t, 5);
+        });
 
     // Deserialization.
     Cdr cdr_des(cdrbuffer);
@@ -1430,9 +1479,9 @@ TEST(CDRTests, SequenceLongLong)
     int64_t* longlong_seq_value = NULL; size_t longlong_seq_len = 0;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des.deserializeSequence(longlong_seq_value, longlong_seq_len);
-    });
+        {
+            cdr_des.deserializeSequence(longlong_seq_value, longlong_seq_len);
+        });
 
     EXPECT_EQ(longlong_seq_len, 5u);
     EXPECT_ARRAY_EQ(longlong_seq_value, longlong_seq_t, longlong_seq_len);
@@ -1447,18 +1496,18 @@ TEST(CDRTests, SequenceLongLong)
     Cdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad.serializeSequence(longlong_seq_t, 5);
-    },
+        {
+            cdr_ser_bad.serializeSequence(longlong_seq_t, 5);
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     Cdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad.deserializeSequence(longlong_seq_value, longlong_seq_len);
-    },
+        {
+            cdr_des_bad.deserializeSequence(longlong_seq_value, longlong_seq_len);
+        },
         NotEnoughMemoryException);
 }
 
@@ -1472,9 +1521,9 @@ TEST(CDRTests, SequenceFloat)
     Cdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser.serializeSequence(float_seq_t, 5);
-    });
+        {
+            cdr_ser.serializeSequence(float_seq_t, 5);
+        });
 
     // Deserialization.
     Cdr cdr_des(cdrbuffer);
@@ -1482,9 +1531,9 @@ TEST(CDRTests, SequenceFloat)
     float* float_seq_value = NULL; size_t float_seq_len = 0;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des.deserializeSequence(float_seq_value, float_seq_len);
-    });
+        {
+            cdr_des.deserializeSequence(float_seq_value, float_seq_len);
+        });
 
     EXPECT_EQ(float_seq_len, 5u);
     EXPECT_ARRAY_FLOAT_EQ(float_seq_value, float_seq_t, float_seq_len);
@@ -1499,18 +1548,18 @@ TEST(CDRTests, SequenceFloat)
     Cdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad.serializeSequence(float_seq_t, 5);
-    },
+        {
+            cdr_ser_bad.serializeSequence(float_seq_t, 5);
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     Cdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad.deserializeSequence(float_seq_value, float_seq_len);
-    },
+        {
+            cdr_des_bad.deserializeSequence(float_seq_value, float_seq_len);
+        },
         NotEnoughMemoryException);
 }
 
@@ -1524,9 +1573,9 @@ TEST(CDRTests, SequenceDouble)
     Cdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser.serializeSequence(double_seq_t, 5);
-    });
+        {
+            cdr_ser.serializeSequence(double_seq_t, 5);
+        });
 
     // Deserialization.
     Cdr cdr_des(cdrbuffer);
@@ -1534,9 +1583,9 @@ TEST(CDRTests, SequenceDouble)
     double* double_seq_value = NULL; size_t double_seq_len = 0;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des.deserializeSequence(double_seq_value, double_seq_len);
-    });
+        {
+            cdr_des.deserializeSequence(double_seq_value, double_seq_len);
+        });
 
     EXPECT_EQ(double_seq_len, 5u);
     EXPECT_ARRAY_DOUBLE_EQ(double_seq_value, double_seq_t, double_seq_len);
@@ -1551,18 +1600,18 @@ TEST(CDRTests, SequenceDouble)
     Cdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad.serializeSequence(double_seq_t, 5);
-    },
+        {
+            cdr_ser_bad.serializeSequence(double_seq_t, 5);
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     Cdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad.deserializeSequence(double_seq_value, double_seq_len);
-    },
+        {
+            cdr_des_bad.deserializeSequence(double_seq_value, double_seq_len);
+        },
         NotEnoughMemoryException);
 }
 
@@ -1576,9 +1625,9 @@ TEST(CDRTests, SequenceLongDouble)
     Cdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser.serializeSequence(ldouble_seq_t, 5);
-    });
+        {
+            cdr_ser.serializeSequence(ldouble_seq_t, 5);
+        });
 
     // Deserialization.
     Cdr cdr_des(cdrbuffer);
@@ -1586,9 +1635,9 @@ TEST(CDRTests, SequenceLongDouble)
     long double* ldouble_seq_value = NULL; size_t ldouble_seq_len = 0;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des.deserializeSequence(ldouble_seq_value, ldouble_seq_len);
-    });
+        {
+            cdr_des.deserializeSequence(ldouble_seq_value, ldouble_seq_len);
+        });
 
     EXPECT_EQ(ldouble_seq_len, 5u);
     EXPECT_ARRAY_LONG_DOUBLE_EQ(ldouble_seq_value, ldouble_seq_t, ldouble_seq_len);
@@ -1603,18 +1652,18 @@ TEST(CDRTests, SequenceLongDouble)
     Cdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad.serializeSequence(ldouble_seq_t, 5);
-    },
+        {
+            cdr_ser_bad.serializeSequence(ldouble_seq_t, 5);
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     Cdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad.deserializeSequence(ldouble_seq_value, ldouble_seq_len);
-    },
+        {
+            cdr_des_bad.deserializeSequence(ldouble_seq_value, ldouble_seq_len);
+        },
         NotEnoughMemoryException);
 }
 
@@ -1628,9 +1677,9 @@ TEST(CDRTests, SequenceBoolean)
     Cdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser.serializeSequence(bool_seq_t, 5);
-    });
+        {
+            cdr_ser.serializeSequence(bool_seq_t, 5);
+        });
 
     // Deserialization.
     Cdr cdr_des(cdrbuffer);
@@ -1638,9 +1687,9 @@ TEST(CDRTests, SequenceBoolean)
     bool* bool_seq_value = NULL; size_t bool_seq_len = 0;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des.deserializeSequence(bool_seq_value, bool_seq_len);
-    });
+        {
+            cdr_des.deserializeSequence(bool_seq_value, bool_seq_len);
+        });
 
     EXPECT_EQ(bool_seq_len, 5u);
     EXPECT_ARRAY_EQ(bool_seq_value, bool_seq_t, bool_seq_len);
@@ -1655,18 +1704,18 @@ TEST(CDRTests, SequenceBoolean)
     Cdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad.serializeSequence(bool_seq_t, 5);
-    },
+        {
+            cdr_ser_bad.serializeSequence(bool_seq_t, 5);
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     Cdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad.deserializeSequence(bool_seq_value, bool_seq_len);
-    },
+        {
+            cdr_des_bad.deserializeSequence(bool_seq_value, bool_seq_len);
+        },
         NotEnoughMemoryException);
 }
 
@@ -1680,9 +1729,9 @@ TEST(CDRTests, SequenceString)
     Cdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser.serializeSequence(string_seq_t, 5);
-    });
+        {
+            cdr_ser.serializeSequence(string_seq_t, 5);
+        });
 
     // Deserialization.
     Cdr cdr_des(cdrbuffer);
@@ -1690,9 +1739,9 @@ TEST(CDRTests, SequenceString)
     std::string* string_seq_value = NULL; size_t string_seq_len = 0;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des.deserializeSequence(string_seq_value, string_seq_len);
-    });
+        {
+            cdr_des.deserializeSequence(string_seq_value, string_seq_len);
+        });
 
     EXPECT_EQ(string_seq_len, 5u);
     EXPECT_ARRAY_EQ(string_seq_value, string_seq_t, string_seq_len);
@@ -1707,18 +1756,18 @@ TEST(CDRTests, SequenceString)
     Cdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad.serializeSequence(string_seq_t, 5);
-    },
+        {
+            cdr_ser_bad.serializeSequence(string_seq_t, 5);
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     Cdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad.deserializeSequence(string_seq_value, string_seq_len);
-    },
+        {
+            cdr_des_bad.deserializeSequence(string_seq_value, string_seq_len);
+        },
         NotEnoughMemoryException);
 }
 
@@ -1732,9 +1781,9 @@ TEST(CDRTests, SequenceWString)
     Cdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser.serializeSequence(wstring_seq_t, 5);
-    });
+        {
+            cdr_ser.serializeSequence(wstring_seq_t, 5);
+        });
 
     // Deserialization.
     Cdr cdr_des(cdrbuffer);
@@ -1742,9 +1791,9 @@ TEST(CDRTests, SequenceWString)
     std::wstring* string_seq_value = NULL; size_t string_seq_len = 0;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des.deserializeSequence(string_seq_value, string_seq_len);
-    });
+        {
+            cdr_des.deserializeSequence(string_seq_value, string_seq_len);
+        });
 
     EXPECT_EQ(string_seq_len, 5u);
     EXPECT_ARRAY_EQ(string_seq_value, wstring_seq_t, string_seq_len);
@@ -1759,18 +1808,18 @@ TEST(CDRTests, SequenceWString)
     Cdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad.serializeSequence(wstring_seq_t, 5);
-    },
+        {
+            cdr_ser_bad.serializeSequence(wstring_seq_t, 5);
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     Cdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad.deserializeSequence(string_seq_value, string_seq_len);
-    },
+        {
+            cdr_des_bad.deserializeSequence(string_seq_value, string_seq_len);
+        },
         NotEnoughMemoryException);
 }
 
@@ -1784,9 +1833,9 @@ TEST(CDRTests, CString)
     Cdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser.serialize(c_string_t);
-    });
+        {
+            cdr_ser.serialize(c_string_t);
+        });
 
     // Deserialization.
     Cdr cdr_des(cdrbuffer);
@@ -1794,9 +1843,9 @@ TEST(CDRTests, CString)
     char* c_string_value = NULL;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des.deserialize(c_string_value);
-    });
+        {
+            cdr_des.deserialize(c_string_value);
+        });
 
     EXPECT_EQ(strcmp(c_string_value, c_string_t), 0);
 
@@ -1810,18 +1859,18 @@ TEST(CDRTests, CString)
     Cdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad.serialize(c_string_t);
-    },
+        {
+            cdr_ser_bad.serialize(c_string_t);
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     Cdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad.deserialize(c_string_value);
-    },
+        {
+            cdr_des_bad.deserialize(c_string_value);
+        },
         NotEnoughMemoryException);
 }
 
@@ -1835,9 +1884,9 @@ TEST(CDRTests, CWString)
     Cdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser.serialize(c_wstring_t);
-    });
+        {
+            cdr_ser.serialize(c_wstring_t);
+        });
 
     // Deserialization.
     Cdr cdr_des(cdrbuffer);
@@ -1845,9 +1894,9 @@ TEST(CDRTests, CWString)
     wchar_t* c_string_value = NULL;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des.deserialize(c_string_value);
-    });
+        {
+            cdr_des.deserialize(c_string_value);
+        });
 
     EXPECT_EQ(wcscmp(c_string_value, c_wstring_t), 0);
 
@@ -1861,18 +1910,18 @@ TEST(CDRTests, CWString)
     Cdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad.serialize(c_wstring_t);
-    },
+        {
+            cdr_ser_bad.serialize(c_wstring_t);
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     Cdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad.deserialize(c_string_value);
-    },
+        {
+            cdr_des_bad.deserialize(c_string_value);
+        },
         NotEnoughMemoryException);
 }
 
@@ -1885,41 +1934,50 @@ TEST(CDRTests, Complete)
     Cdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << octet_t << char_t << int8 << ushort_t << short_t << ulong_t << long_t << ulonglong_t << longlong_t <<
-            float_tt << double_tt << ldouble_tt << bool_t << string_t;
-        cdr_ser << octet_array_t << char_array_t << int8_array_t << ushort_array_t << short_array_t << ulong_array_t <<
-            long_array_t << ulonglong_array_t << longlong_array_t << float_array_t << double_array_t << ldouble_array_t << bool_array_t;
-        cdr_ser.serializeArray(octet_array_2_t,
-        5).serializeArray(char_array_2_t, 5).serializeArray(int8_array_2_t, 5).
-                serializeArray(ushort_array_2_t, 5).serializeArray(short_array_2_t, 5).serializeArray(ulong_array_2_t,
-        5).
-                serializeArray(long_array_2_t, 5).serializeArray(ulonglong_array_2_t,
-        5).serializeArray(longlong_array_2_t, 5).
-                serializeArray(float_array_2_t, 5).serializeArray(double_array_2_t, 5).serializeArray(ldouble_array_2_t,
-        5).serializeArray(
-            bool_array_2_t,
+        {
+            cdr_ser << octet_t << char_t << int8 << ushort_t << short_t << ulong_t << long_t << ulonglong_t
+                    << longlong_t
+                    << float_tt << double_tt << ldouble_tt << bool_t << string_t;
+            cdr_ser << octet_array_t << char_array_t << int8_array_t << ushort_array_t << short_array_t << ulong_array_t
+                    << long_array_t << ulonglong_array_t << longlong_array_t << float_array_t << double_array_t
+                    << ldouble_array_t << bool_array_t;
+            cdr_ser.serializeArray(octet_array_2_t,
+            5).serializeArray(char_array_2_t, 5).serializeArray(int8_array_2_t, 5).
+                    serializeArray(ushort_array_2_t, 5).serializeArray(short_array_2_t,
+            5).serializeArray(ulong_array_2_t,
+            5).
+                    serializeArray(long_array_2_t, 5).serializeArray(ulonglong_array_2_t,
+            5).serializeArray(longlong_array_2_t, 5).
+                    serializeArray(float_array_2_t, 5).serializeArray(double_array_2_t,
+            5).serializeArray(ldouble_array_2_t,
+            5).serializeArray(
+                bool_array_2_t,
+                5);
+            cdr_ser << octet_vector_t << char_vector_t << int8_vector_t << ushort_vector_t << short_vector_t
+                    << ulong_vector_t
+                    << long_vector_t << ulonglong_vector_t << longlong_vector_t << float_vector_t << double_vector_t
+                    << ldouble_vector_t << bool_vector_t;
+            cdr_ser << triple_ulong_array_t;
+            cdr_ser.serializeSequence(octet_seq_t, 5).serializeSequence(char_seq_t, 5).serializeSequence(int8_seq_t, 5).
+                    serializeSequence(ushort_seq_t, 5).serializeSequence(short_seq_t, 5).serializeSequence(ulong_seq_t,
+            5).
+                    serializeSequence(long_seq_t, 5).serializeSequence(ulonglong_seq_t,
+            5).serializeSequence(longlong_seq_t,
+            5).
+                    serializeSequence(float_seq_t, 5).serializeSequence(double_seq_t,
+            5).serializeSequence(ldouble_seq_t,
             5);
-        cdr_ser << octet_vector_t << char_vector_t << int8_vector_t << ushort_vector_t << short_vector_t << ulong_vector_t <<
-            long_vector_t << ulonglong_vector_t << longlong_vector_t << float_vector_t << double_vector_t << ldouble_vector_t << bool_vector_t;
-        cdr_ser << triple_ulong_array_t;
-        cdr_ser.serializeSequence(octet_seq_t, 5).serializeSequence(char_seq_t, 5).serializeSequence(int8_seq_t, 5).
-                serializeSequence(ushort_seq_t, 5).serializeSequence(short_seq_t, 5).serializeSequence(ulong_seq_t, 5).
-                serializeSequence(long_seq_t, 5).serializeSequence(ulonglong_seq_t, 5).serializeSequence(longlong_seq_t,
-        5).
-                serializeSequence(float_seq_t, 5).serializeSequence(double_seq_t, 5).serializeSequence(ldouble_seq_t,
-        5);
-        cdr_ser.serialize(c_string_t);
-        // Wstring and wchar
-        cdr_ser << wchar << wstring_t;
-        cdr_ser.serializeArray(wchar_array_2_t, 5).serializeArray(wstring_array_2_t, 5);
-        cdr_ser << wchar_array_t << wstring_array_t;
-        cdr_ser << wchar_vector_t << wstring_vector_t;
-        cdr_ser.serializeSequence(wchar_seq_t, 5);
-        cdr_ser.serializeSequence(wstring_seq_t, 5);
-        cdr_ser.serializeSequence(string_seq_t, 5);
-        cdr_ser.serialize(c_wstring_t);
-    });
+            cdr_ser.serialize(c_string_t);
+            // Wstring and wchar
+            cdr_ser << wchar << wstring_t;
+            cdr_ser.serializeArray(wchar_array_2_t, 5).serializeArray(wstring_array_2_t, 5);
+            cdr_ser << wchar_array_t << wstring_array_t;
+            cdr_ser << wchar_vector_t << wstring_vector_t;
+            cdr_ser.serializeSequence(wchar_seq_t, 5);
+            cdr_ser.serializeSequence(wstring_seq_t, 5);
+            cdr_ser.serializeSequence(string_seq_t, 5);
+            cdr_ser.serialize(c_wstring_t);
+        });
 
     // Deserialization.
     Cdr cdr_des(cdrbuffer);
@@ -2005,46 +2063,55 @@ TEST(CDRTests, Complete)
     std::string* string_seq_value = NULL; size_t string_seq_len;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> octet_value >> char_value >> int8_value >> ushort_value >> short_value >> ulong_value >> long_value >>
-        ulonglong_value >> longlong_value >> float_value >> double_value >> ldouble_value  >> bool_value >> string_value;
-        cdr_des >> octet_array_value >> char_array_value >> int8_array_value >> ushort_array_value >> short_array_value >>
-        ulong_array_value >> long_array_value >> ulonglong_array_value >> longlong_array_value >> float_array_value >>
-        double_array_value >> ldouble_array_value >> bool_array_value;
-        cdr_des.deserializeArray(octet_array_2_value,
-        5).deserializeArray(char_array_2_value, 5).deserializeArray(int8_array_2_value, 5).
-                deserializeArray(ushort_array_2_value, 5).deserializeArray(short_array_2_value,
-        5).deserializeArray(ulong_array_2_value, 5).
-                deserializeArray(long_array_2_value, 5).deserializeArray(ulonglong_array_2_value,
-        5).deserializeArray(longlong_array_2_value, 5).
-                deserializeArray(float_array_2_value, 5).deserializeArray(double_array_2_value,
-        5).deserializeArray(ldouble_array_2_value, 5).
-                deserializeArray(bool_array_2_value,
-        5);
-        cdr_des >> octet_vector_value >> char_vector_value >> int8_vector_value >> ushort_vector_value >> short_vector_value >>
-        ulong_vector_value >> long_vector_value >> ulonglong_vector_value >> longlong_vector_value >> float_vector_value >>
-        double_vector_value >> ldouble_vector_value >> bool_vector_value;
-        cdr_des >> triple_ulong_array_value;
-        cdr_des.deserializeSequence(octet_seq_value, octet_seq_len).deserializeSequence(char_seq_value, char_seq_len).
-                deserializeSequence(int8_seq_value, int8_seq_len).deserializeSequence(ushort_seq_value, ushort_seq_len).
-                deserializeSequence(short_seq_value, short_seq_len).deserializeSequence(ulong_seq_value, ulong_seq_len).
-                deserializeSequence(long_seq_value, long_seq_len).deserializeSequence(ulonglong_seq_value,
-        ulonglong_seq_len).
-                deserializeSequence(longlong_seq_value, longlong_seq_len).deserializeSequence(float_seq_value,
-        float_seq_len).
-                deserializeSequence(double_seq_value, double_seq_len).deserializeSequence(ldouble_seq_value,
-        ldouble_seq_len);
-        cdr_des.deserialize(c_string_value);
-        // WString and wchar_t
-        cdr_des >> wchar_value >> wstring_value;
-        cdr_des.deserializeArray(wchar_array_2_value, 5).deserializeArray(wstring_array_2_value, 5);
-        cdr_des >> wchar_array_value >> wstring_array_value;
-        cdr_des >> wchar_vector_value >> wstring_vector_value;
-        cdr_des.deserializeSequence(wchar_seq_value, wchar_seq_len);
-        cdr_des.deserializeSequence(wstring_seq_value, wstring_seq_len);
-        cdr_des.deserializeSequence(string_seq_value, string_seq_len);
-        cdr_des.deserialize(c_wstring_value);
-    });
+        {
+            cdr_des >> octet_value >> char_value >> int8_value >> ushort_value >> short_value >> ulong_value
+            >> long_value
+            >> ulonglong_value >> longlong_value >> float_value >> double_value >> ldouble_value  >> bool_value
+            >> string_value;
+            cdr_des >> octet_array_value >> char_array_value >> int8_array_value >> ushort_array_value
+            >> short_array_value
+            >> ulong_array_value >> long_array_value >> ulonglong_array_value >> longlong_array_value
+            >> float_array_value
+            >> double_array_value >> ldouble_array_value >> bool_array_value;
+            cdr_des.deserializeArray(octet_array_2_value,
+            5).deserializeArray(char_array_2_value, 5).deserializeArray(int8_array_2_value, 5).
+                    deserializeArray(ushort_array_2_value, 5).deserializeArray(short_array_2_value,
+            5).deserializeArray(ulong_array_2_value, 5).
+                    deserializeArray(long_array_2_value, 5).deserializeArray(ulonglong_array_2_value,
+            5).deserializeArray(longlong_array_2_value, 5).
+                    deserializeArray(float_array_2_value, 5).deserializeArray(double_array_2_value,
+            5).deserializeArray(ldouble_array_2_value, 5).
+                    deserializeArray(bool_array_2_value,
+            5);
+            cdr_des >> octet_vector_value >> char_vector_value >> int8_vector_value >> ushort_vector_value
+            >> short_vector_value
+            >> ulong_vector_value >> long_vector_value >> ulonglong_vector_value >> longlong_vector_value
+            >> float_vector_value
+            >> double_vector_value >> ldouble_vector_value >> bool_vector_value;
+            cdr_des >> triple_ulong_array_value;
+            cdr_des.deserializeSequence(octet_seq_value, octet_seq_len).deserializeSequence(char_seq_value,
+            char_seq_len).
+                    deserializeSequence(int8_seq_value, int8_seq_len).deserializeSequence(ushort_seq_value,
+            ushort_seq_len).
+                    deserializeSequence(short_seq_value, short_seq_len).deserializeSequence(ulong_seq_value,
+            ulong_seq_len).
+                    deserializeSequence(long_seq_value, long_seq_len).deserializeSequence(ulonglong_seq_value,
+            ulonglong_seq_len).
+                    deserializeSequence(longlong_seq_value, longlong_seq_len).deserializeSequence(float_seq_value,
+            float_seq_len).
+                    deserializeSequence(double_seq_value, double_seq_len).deserializeSequence(ldouble_seq_value,
+            ldouble_seq_len);
+            cdr_des.deserialize(c_string_value);
+            // WString and wchar_t
+            cdr_des >> wchar_value >> wstring_value;
+            cdr_des.deserializeArray(wchar_array_2_value, 5).deserializeArray(wstring_array_2_value, 5);
+            cdr_des >> wchar_array_value >> wstring_array_value;
+            cdr_des >> wchar_vector_value >> wstring_vector_value;
+            cdr_des.deserializeSequence(wchar_seq_value, wchar_seq_len);
+            cdr_des.deserializeSequence(wstring_seq_value, wstring_seq_len);
+            cdr_des.deserializeSequence(string_seq_value, string_seq_len);
+            cdr_des.deserialize(c_wstring_value);
+        });
 
     EXPECT_EQ(octet_value, octet_t);
     EXPECT_EQ(char_value, char_t);
@@ -2177,9 +2244,9 @@ TEST(FastCDRTests, Octet)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << octet_t;
-    });
+        {
+            cdr_ser << octet_t;
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -2187,9 +2254,9 @@ TEST(FastCDRTests, Octet)
     uint8_t octet_value = 0;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> octet_value;
-    });
+        {
+            cdr_des >> octet_value;
+        });
 
     EXPECT_EQ(octet_value, octet_t);
 }
@@ -2204,9 +2271,9 @@ TEST(FastCDRTests, Char)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << char_t;
-    });
+        {
+            cdr_ser << char_t;
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -2214,9 +2281,9 @@ TEST(FastCDRTests, Char)
     char char_value = 0;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> char_value;
-    });
+        {
+            cdr_des >> char_value;
+        });
 
     EXPECT_EQ(char_value, char_t);
 }
@@ -2231,9 +2298,9 @@ TEST(FastCDRTests, WChar)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << wchar;
-    });
+        {
+            cdr_ser << wchar;
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -2241,9 +2308,9 @@ TEST(FastCDRTests, WChar)
     wchar_t char_value = 0;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> char_value;
-    });
+        {
+            cdr_des >> char_value;
+        });
 
     EXPECT_EQ(char_value, wchar);
 }
@@ -2258,9 +2325,9 @@ TEST(FastCDRTests, Int8)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << int8;
-    });
+        {
+            cdr_ser << int8;
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -2268,9 +2335,9 @@ TEST(FastCDRTests, Int8)
     int8_t int8_value = 0;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> int8_value;
-    });
+        {
+            cdr_des >> int8_value;
+        });
 
     EXPECT_EQ(int8_value, int8);
 }
@@ -2285,9 +2352,9 @@ TEST(FastCDRTests, UnsignedShort)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << ushort_t;
-    });
+        {
+            cdr_ser << ushort_t;
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -2295,9 +2362,9 @@ TEST(FastCDRTests, UnsignedShort)
     uint16_t ushort_value = 0;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> ushort_value;
-    });
+        {
+            cdr_des >> ushort_value;
+        });
 
     EXPECT_EQ(ushort_value, ushort_t);
 
@@ -2309,18 +2376,18 @@ TEST(FastCDRTests, UnsignedShort)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad << ushort_t;
-    },
+        {
+            cdr_ser_bad << ushort_t;
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad >> ushort_value;
-    },
+        {
+            cdr_des_bad >> ushort_value;
+        },
         NotEnoughMemoryException);
 }
 
@@ -2334,9 +2401,9 @@ TEST(FastCDRTests, Short)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << short_t;
-    });
+        {
+            cdr_ser << short_t;
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -2344,9 +2411,9 @@ TEST(FastCDRTests, Short)
     int16_t short_value = 0;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> short_value;
-    });
+        {
+            cdr_des >> short_value;
+        });
 
     EXPECT_EQ(short_value, short_t);
 
@@ -2358,18 +2425,18 @@ TEST(FastCDRTests, Short)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad << short_t;
-    },
+        {
+            cdr_ser_bad << short_t;
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad >> short_value;
-    },
+        {
+            cdr_des_bad >> short_value;
+        },
         NotEnoughMemoryException);
 }
 
@@ -2383,9 +2450,9 @@ TEST(FastCDRTests, UnsignedLong)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << ulong_t;
-    });
+        {
+            cdr_ser << ulong_t;
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -2393,9 +2460,9 @@ TEST(FastCDRTests, UnsignedLong)
     uint32_t ulong_value = 0;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> ulong_value;
-    });
+        {
+            cdr_des >> ulong_value;
+        });
 
     EXPECT_EQ(ulong_value, ulong_t);
 
@@ -2407,18 +2474,18 @@ TEST(FastCDRTests, UnsignedLong)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad << ulong_t;
-    },
+        {
+            cdr_ser_bad << ulong_t;
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad >> ulong_value;
-    },
+        {
+            cdr_des_bad >> ulong_value;
+        },
         NotEnoughMemoryException);
 }
 
@@ -2432,9 +2499,9 @@ TEST(FastCDRTests, Long)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << long_t;
-    });
+        {
+            cdr_ser << long_t;
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -2442,9 +2509,9 @@ TEST(FastCDRTests, Long)
     int32_t long_value = 0;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> long_value;
-    });
+        {
+            cdr_des >> long_value;
+        });
 
     EXPECT_EQ(long_value, long_t);
 
@@ -2456,18 +2523,18 @@ TEST(FastCDRTests, Long)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad << long_t;
-    },
+        {
+            cdr_ser_bad << long_t;
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad >> long_value;
-    },
+        {
+            cdr_des_bad >> long_value;
+        },
         NotEnoughMemoryException);
 }
 
@@ -2481,9 +2548,9 @@ TEST(FastCDRTests, UnsignedLongLong)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << ulonglong_t;
-    });
+        {
+            cdr_ser << ulonglong_t;
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -2491,9 +2558,9 @@ TEST(FastCDRTests, UnsignedLongLong)
     uint64_t ulonglong_value = 0;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> ulonglong_value;
-    });
+        {
+            cdr_des >> ulonglong_value;
+        });
 
     EXPECT_EQ(ulonglong_value, ulonglong_t);
 
@@ -2505,18 +2572,18 @@ TEST(FastCDRTests, UnsignedLongLong)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad << ulonglong_t;
-    },
+        {
+            cdr_ser_bad << ulonglong_t;
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad >> ulonglong_value;
-    },
+        {
+            cdr_des_bad >> ulonglong_value;
+        },
         NotEnoughMemoryException);
 }
 
@@ -2530,9 +2597,9 @@ TEST(FastCDRTests, LongLong)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << longlong_t;
-    });
+        {
+            cdr_ser << longlong_t;
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -2540,9 +2607,9 @@ TEST(FastCDRTests, LongLong)
     int64_t longlong_value = 0;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> longlong_value;
-    });
+        {
+            cdr_des >> longlong_value;
+        });
 
     EXPECT_EQ(longlong_value, longlong_t);
 
@@ -2554,18 +2621,18 @@ TEST(FastCDRTests, LongLong)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad << longlong_t;
-    },
+        {
+            cdr_ser_bad << longlong_t;
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad >> longlong_value;
-    },
+        {
+            cdr_des_bad >> longlong_value;
+        },
         NotEnoughMemoryException);
 }
 
@@ -2579,9 +2646,9 @@ TEST(FastCDRTests, Float)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << float_tt;
-    });
+        {
+            cdr_ser << float_tt;
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -2589,9 +2656,9 @@ TEST(FastCDRTests, Float)
     float float_value = 0;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> float_value;
-    });
+        {
+            cdr_des >> float_value;
+        });
 
     EXPECT_FLOAT_EQ(float_value, float_tt);
 
@@ -2603,18 +2670,18 @@ TEST(FastCDRTests, Float)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad << float_tt;
-    },
+        {
+            cdr_ser_bad << float_tt;
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad >> float_value;
-    },
+        {
+            cdr_des_bad >> float_value;
+        },
         NotEnoughMemoryException);
 }
 
@@ -2628,9 +2695,9 @@ TEST(FastCDRTests, Double)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << double_tt;
-    });
+        {
+            cdr_ser << double_tt;
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -2638,9 +2705,9 @@ TEST(FastCDRTests, Double)
     double double_value = 0;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> double_value;
-    });
+        {
+            cdr_des >> double_value;
+        });
 
     EXPECT_DOUBLE_EQ(double_value, double_tt);
 
@@ -2652,18 +2719,18 @@ TEST(FastCDRTests, Double)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad << double_tt;
-    },
+        {
+            cdr_ser_bad << double_tt;
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad >> double_value;
-    },
+        {
+            cdr_des_bad >> double_value;
+        },
         NotEnoughMemoryException);
 }
 
@@ -2677,9 +2744,9 @@ TEST(FastCDRTests, LongDouble)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << ldouble_tt;
-    });
+        {
+            cdr_ser << ldouble_tt;
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -2687,9 +2754,9 @@ TEST(FastCDRTests, LongDouble)
     long double ldouble_value = 0;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> ldouble_value;
-    });
+        {
+            cdr_des >> ldouble_value;
+        });
 
     EXPECT_LONG_DOUBLE_EQ(ldouble_value, ldouble_tt);
 
@@ -2701,18 +2768,18 @@ TEST(FastCDRTests, LongDouble)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad << ldouble_tt;
-    },
+        {
+            cdr_ser_bad << ldouble_tt;
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad >> ldouble_value;
-    },
+        {
+            cdr_des_bad >> ldouble_value;
+        },
         NotEnoughMemoryException);
 }
 
@@ -2726,9 +2793,9 @@ TEST(FastCDRTests, Boolean)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << bool_t;
-    });
+        {
+            cdr_ser << bool_t;
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -2736,9 +2803,9 @@ TEST(FastCDRTests, Boolean)
     bool bool_value = false;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> bool_value;
-    });
+        {
+            cdr_des >> bool_value;
+        });
 
     EXPECT_EQ(bool_value, bool_t);
 }
@@ -2753,9 +2820,9 @@ TEST(FastCDRTests, String)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << string_t;
-    });
+        {
+            cdr_ser << string_t;
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -2763,9 +2830,9 @@ TEST(FastCDRTests, String)
     std::string string_value;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> string_value;
-    });
+        {
+            cdr_des >> string_value;
+        });
 
     EXPECT_EQ(string_value, string_t);
 
@@ -2777,18 +2844,18 @@ TEST(FastCDRTests, String)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad << string_t;
-    },
+        {
+            cdr_ser_bad << string_t;
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad >> string_value;
-    },
+        {
+            cdr_des_bad >> string_value;
+        },
         NotEnoughMemoryException);
 }
 
@@ -2802,9 +2869,9 @@ TEST(FastCDRTests, WString)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << wstring_t;
-    });
+        {
+            cdr_ser << wstring_t;
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -2812,9 +2879,9 @@ TEST(FastCDRTests, WString)
     std::wstring string_value;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> string_value;
-    });
+        {
+            cdr_des >> string_value;
+        });
 
     EXPECT_EQ(string_value, wstring_t);
 
@@ -2826,18 +2893,18 @@ TEST(FastCDRTests, WString)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad << wstring_t;
-    },
+        {
+            cdr_ser_bad << wstring_t;
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad >> string_value;
-    },
+        {
+            cdr_des_bad >> string_value;
+        },
         NotEnoughMemoryException);
 }
 
@@ -2851,9 +2918,9 @@ TEST(FastCDRTests, EmptyString)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << emptystring_t;
-    });
+        {
+            cdr_ser << emptystring_t;
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -2861,9 +2928,9 @@ TEST(FastCDRTests, EmptyString)
     std::string string_value;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> string_value;
-    });
+        {
+            cdr_des >> string_value;
+        });
 
     EXPECT_EQ(string_value, emptystring_t);
 
@@ -2875,18 +2942,18 @@ TEST(FastCDRTests, EmptyString)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad << emptystring_t;
-    },
+        {
+            cdr_ser_bad << emptystring_t;
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad >> string_value;
-    },
+        {
+            cdr_des_bad >> string_value;
+        },
         NotEnoughMemoryException);
 }
 
@@ -2900,9 +2967,9 @@ TEST(FastCDRTests, EmptyWString)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << emptywstring_t;
-    });
+        {
+            cdr_ser << emptywstring_t;
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -2910,9 +2977,9 @@ TEST(FastCDRTests, EmptyWString)
     std::wstring wstring_value;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> wstring_value;
-    });
+        {
+            cdr_des >> wstring_value;
+        });
 
     EXPECT_EQ(wstring_value, emptywstring_t);
 
@@ -2924,18 +2991,18 @@ TEST(FastCDRTests, EmptyWString)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad << emptywstring_t;
-    },
+        {
+            cdr_ser_bad << emptywstring_t;
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad >> wstring_value;
-    },
+        {
+            cdr_des_bad >> wstring_value;
+        },
         NotEnoughMemoryException);
 }
 
@@ -2949,9 +3016,9 @@ TEST(FastCDRTests, STDArrayOctet)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << octet_array_t;
-    });
+        {
+            cdr_ser << octet_array_t;
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -2959,9 +3026,9 @@ TEST(FastCDRTests, STDArrayOctet)
     std::array<uint8_t, N_ARR_ELEMENTS> octet_array_value;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> octet_array_value;
-    });
+        {
+            cdr_des >> octet_array_value;
+        });
 
     EXPECT_EQ(octet_array_value, octet_array_t);
 
@@ -2973,18 +3040,18 @@ TEST(FastCDRTests, STDArrayOctet)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad << octet_array_t;
-    },
+        {
+            cdr_ser_bad << octet_array_t;
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad >> octet_array_value;
-    },
+        {
+            cdr_des_bad >> octet_array_value;
+        },
         NotEnoughMemoryException);
 }
 
@@ -2998,9 +3065,9 @@ TEST(FastCDRTests, STDArrayChar)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << char_array_t;
-    });
+        {
+            cdr_ser << char_array_t;
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -3008,9 +3075,9 @@ TEST(FastCDRTests, STDArrayChar)
     std::array<char, N_ARR_ELEMENTS> char_array_value;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> char_array_value;
-    });
+        {
+            cdr_des >> char_array_value;
+        });
 
     EXPECT_EQ(char_array_value, char_array_t);
 
@@ -3022,18 +3089,18 @@ TEST(FastCDRTests, STDArrayChar)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad << char_array_t;
-    },
+        {
+            cdr_ser_bad << char_array_t;
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad >> char_array_value;
-    },
+        {
+            cdr_des_bad >> char_array_value;
+        },
         NotEnoughMemoryException);
 }
 
@@ -3047,9 +3114,9 @@ TEST(FastCDRTests, STDArrayWChar)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << wchar_array_t;
-    });
+        {
+            cdr_ser << wchar_array_t;
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -3057,9 +3124,9 @@ TEST(FastCDRTests, STDArrayWChar)
     std::array<wchar_t, N_ARR_ELEMENTS> char_array_value;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> char_array_value;
-    });
+        {
+            cdr_des >> char_array_value;
+        });
 
     EXPECT_EQ(char_array_value, wchar_array_t);
 
@@ -3071,18 +3138,18 @@ TEST(FastCDRTests, STDArrayWChar)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad << wchar_array_t;
-    },
+        {
+            cdr_ser_bad << wchar_array_t;
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad >> char_array_value;
-    },
+        {
+            cdr_des_bad >> char_array_value;
+        },
         NotEnoughMemoryException);
 }
 
@@ -3096,9 +3163,9 @@ TEST(FastCDRTests, STDArrayInt8)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << int8_array_t;
-    });
+        {
+            cdr_ser << int8_array_t;
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -3106,9 +3173,9 @@ TEST(FastCDRTests, STDArrayInt8)
     std::array<int8_t, N_ARR_ELEMENTS> int8_array_value;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> int8_array_value;
-    });
+        {
+            cdr_des >> int8_array_value;
+        });
 
     EXPECT_EQ(int8_array_value, int8_array_t);
 
@@ -3120,18 +3187,18 @@ TEST(FastCDRTests, STDArrayInt8)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad << int8_array_t;
-    },
+        {
+            cdr_ser_bad << int8_array_t;
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad >> int8_array_value;
-    },
+        {
+            cdr_des_bad >> int8_array_value;
+        },
         NotEnoughMemoryException);
 }
 
@@ -3145,9 +3212,9 @@ TEST(FastCDRTests, STDArrayUnsignedShort)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << ushort_array_t;
-    });
+        {
+            cdr_ser << ushort_array_t;
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -3155,9 +3222,9 @@ TEST(FastCDRTests, STDArrayUnsignedShort)
     std::array<uint16_t, N_ARR_ELEMENTS> ushort_array_value;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> ushort_array_value;
-    });
+        {
+            cdr_des >> ushort_array_value;
+        });
 
     EXPECT_EQ(ushort_array_value, ushort_array_t);
 
@@ -3169,18 +3236,18 @@ TEST(FastCDRTests, STDArrayUnsignedShort)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad << ushort_array_t;
-    },
+        {
+            cdr_ser_bad << ushort_array_t;
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad >> ushort_array_value;
-    },
+        {
+            cdr_des_bad >> ushort_array_value;
+        },
         NotEnoughMemoryException);
 }
 
@@ -3194,9 +3261,9 @@ TEST(FastCDRTests, STDArrayShort)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << short_array_t;
-    });
+        {
+            cdr_ser << short_array_t;
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -3204,9 +3271,9 @@ TEST(FastCDRTests, STDArrayShort)
     std::array<int16_t, N_ARR_ELEMENTS> short_array_value;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> short_array_value;
-    });
+        {
+            cdr_des >> short_array_value;
+        });
 
     EXPECT_EQ(short_array_value, short_array_t);
 
@@ -3218,18 +3285,18 @@ TEST(FastCDRTests, STDArrayShort)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad << short_array_t;
-    },
+        {
+            cdr_ser_bad << short_array_t;
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad >> short_array_value;
-    },
+        {
+            cdr_des_bad >> short_array_value;
+        },
         NotEnoughMemoryException);
 }
 
@@ -3243,9 +3310,9 @@ TEST(FastCDRTests, STDArrayUnsignedLong)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << ulong_array_t;
-    });
+        {
+            cdr_ser << ulong_array_t;
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -3253,9 +3320,9 @@ TEST(FastCDRTests, STDArrayUnsignedLong)
     std::array<uint32_t, N_ARR_ELEMENTS> ulong_array_value;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> ulong_array_value;
-    });
+        {
+            cdr_des >> ulong_array_value;
+        });
 
     EXPECT_EQ(ulong_array_value, ulong_array_t);
 
@@ -3267,18 +3334,18 @@ TEST(FastCDRTests, STDArrayUnsignedLong)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad << ulong_array_t;
-    },
+        {
+            cdr_ser_bad << ulong_array_t;
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad >> ulong_array_value;
-    },
+        {
+            cdr_des_bad >> ulong_array_value;
+        },
         NotEnoughMemoryException);
 }
 
@@ -3292,9 +3359,9 @@ TEST(FastCDRTests, STDArrayLong)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << long_array_t;
-    });
+        {
+            cdr_ser << long_array_t;
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -3302,9 +3369,9 @@ TEST(FastCDRTests, STDArrayLong)
     std::array<int32_t, N_ARR_ELEMENTS> long_array_value;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> long_array_value;
-    });
+        {
+            cdr_des >> long_array_value;
+        });
 
     EXPECT_EQ(long_array_value, long_array_t);
 
@@ -3316,18 +3383,18 @@ TEST(FastCDRTests, STDArrayLong)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad << long_array_t;
-    },
+        {
+            cdr_ser_bad << long_array_t;
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad >> long_array_value;
-    },
+        {
+            cdr_des_bad >> long_array_value;
+        },
         NotEnoughMemoryException);
 }
 
@@ -3341,9 +3408,9 @@ TEST(FastCDRTests, STDArrayUnsignedLongLong)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << ulonglong_array_t;
-    });
+        {
+            cdr_ser << ulonglong_array_t;
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -3351,9 +3418,9 @@ TEST(FastCDRTests, STDArrayUnsignedLongLong)
     std::array<uint64_t, N_ARR_ELEMENTS> ulonglong_array_value;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> ulonglong_array_value;
-    });
+        {
+            cdr_des >> ulonglong_array_value;
+        });
 
     EXPECT_EQ(ulonglong_array_value, ulonglong_array_t);
 
@@ -3365,18 +3432,18 @@ TEST(FastCDRTests, STDArrayUnsignedLongLong)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad << ulonglong_array_t;
-    },
+        {
+            cdr_ser_bad << ulonglong_array_t;
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad >> ulonglong_array_value;
-    },
+        {
+            cdr_des_bad >> ulonglong_array_value;
+        },
         NotEnoughMemoryException);
 }
 
@@ -3390,9 +3457,9 @@ TEST(FastCDRTests, STDArrayLongLong)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << longlong_array_t;
-    });
+        {
+            cdr_ser << longlong_array_t;
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -3400,9 +3467,9 @@ TEST(FastCDRTests, STDArrayLongLong)
     std::array<int64_t, N_ARR_ELEMENTS> longlong_array_value;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> longlong_array_value;
-    });
+        {
+            cdr_des >> longlong_array_value;
+        });
 
     EXPECT_EQ(longlong_array_value, longlong_array_t);
 
@@ -3414,18 +3481,18 @@ TEST(FastCDRTests, STDArrayLongLong)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad << longlong_array_t;
-    },
+        {
+            cdr_ser_bad << longlong_array_t;
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad >> longlong_array_value;
-    },
+        {
+            cdr_des_bad >> longlong_array_value;
+        },
         NotEnoughMemoryException);
 }
 
@@ -3439,9 +3506,9 @@ TEST(FastCDRTests, STDArrayFloat)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << float_array_t;
-    });
+        {
+            cdr_ser << float_array_t;
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -3449,9 +3516,9 @@ TEST(FastCDRTests, STDArrayFloat)
     std::array<float, N_ARR_ELEMENTS> float_array_value;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> float_array_value;
-    });
+        {
+            cdr_des >> float_array_value;
+        });
 
     EXPECT_EQ(float_array_value, float_array_t);
 
@@ -3463,18 +3530,18 @@ TEST(FastCDRTests, STDArrayFloat)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad << float_array_t;
-    },
+        {
+            cdr_ser_bad << float_array_t;
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad >> float_array_value;
-    },
+        {
+            cdr_des_bad >> float_array_value;
+        },
         NotEnoughMemoryException);
 }
 
@@ -3488,9 +3555,9 @@ TEST(FastCDRTests, STDArrayDouble)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << double_array_t;
-    });
+        {
+            cdr_ser << double_array_t;
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -3498,9 +3565,9 @@ TEST(FastCDRTests, STDArrayDouble)
     std::array<double, N_ARR_ELEMENTS> double_array_value;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> double_array_value;
-    });
+        {
+            cdr_des >> double_array_value;
+        });
 
     EXPECT_EQ(double_array_value, double_array_t);
 
@@ -3512,18 +3579,18 @@ TEST(FastCDRTests, STDArrayDouble)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad << double_array_t;
-    },
+        {
+            cdr_ser_bad << double_array_t;
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad >> double_array_value;
-    },
+        {
+            cdr_des_bad >> double_array_value;
+        },
         NotEnoughMemoryException);
 }
 
@@ -3537,9 +3604,9 @@ TEST(FastCDRTests, STDArrayLongDouble)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << ldouble_array_t;
-    });
+        {
+            cdr_ser << ldouble_array_t;
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -3547,9 +3614,9 @@ TEST(FastCDRTests, STDArrayLongDouble)
     std::array<long double, N_ARR_ELEMENTS> ldouble_array_value;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> ldouble_array_value;
-    });
+        {
+            cdr_des >> ldouble_array_value;
+        });
 
     EXPECT_EQ(ldouble_array_value, ldouble_array_t);
 
@@ -3561,18 +3628,18 @@ TEST(FastCDRTests, STDArrayLongDouble)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad << ldouble_array_t;
-    },
+        {
+            cdr_ser_bad << ldouble_array_t;
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad >> ldouble_array_value;
-    },
+        {
+            cdr_des_bad >> ldouble_array_value;
+        },
         NotEnoughMemoryException);
 }
 
@@ -3586,9 +3653,9 @@ TEST(FastCDRTests, STDArrayBoolean)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << bool_array_t;
-    });
+        {
+            cdr_ser << bool_array_t;
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -3596,9 +3663,9 @@ TEST(FastCDRTests, STDArrayBoolean)
     std::array<bool, N_ARR_ELEMENTS> bool_array_value;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> bool_array_value;
-    });
+        {
+            cdr_des >> bool_array_value;
+        });
 
     EXPECT_EQ(bool_array_value, bool_array_t);
 
@@ -3610,18 +3677,18 @@ TEST(FastCDRTests, STDArrayBoolean)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad << bool_array_t;
-    },
+        {
+            cdr_ser_bad << bool_array_t;
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad >> bool_array_value;
-    },
+        {
+            cdr_des_bad >> bool_array_value;
+        },
         NotEnoughMemoryException);
 }
 
@@ -3635,9 +3702,9 @@ TEST(FastCDRTests, STDArrayString)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << string_array_t;
-    });
+        {
+            cdr_ser << string_array_t;
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -3645,9 +3712,9 @@ TEST(FastCDRTests, STDArrayString)
     std::array<std::string, N_ARR_ELEMENTS> string_array_value;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> string_array_value;
-    });
+        {
+            cdr_des >> string_array_value;
+        });
 
     EXPECT_EQ(string_array_value, string_array_t);
 
@@ -3659,18 +3726,18 @@ TEST(FastCDRTests, STDArrayString)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad << string_array_t;
-    },
+        {
+            cdr_ser_bad << string_array_t;
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad >> string_array_value;
-    },
+        {
+            cdr_des_bad >> string_array_value;
+        },
         NotEnoughMemoryException);
 }
 
@@ -3684,9 +3751,9 @@ TEST(FastCDRTests, STDArrayWString)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << wstring_array_t;
-    });
+        {
+            cdr_ser << wstring_array_t;
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -3694,9 +3761,9 @@ TEST(FastCDRTests, STDArrayWString)
     std::array<std::wstring, N_ARR_ELEMENTS> string_array_value;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> string_array_value;
-    });
+        {
+            cdr_des >> string_array_value;
+        });
 
     EXPECT_EQ(string_array_value, wstring_array_t);
 
@@ -3708,18 +3775,18 @@ TEST(FastCDRTests, STDArrayWString)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad << wstring_array_t;
-    },
+        {
+            cdr_ser_bad << wstring_array_t;
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad >> string_array_value;
-    },
+        {
+            cdr_des_bad >> string_array_value;
+        },
         NotEnoughMemoryException);
 }
 
@@ -3733,9 +3800,9 @@ TEST(FastCDRTests, ArrayOctet)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser.serializeArray(octet_array_2_t, 5);
-    });
+        {
+            cdr_ser.serializeArray(octet_array_2_t, 5);
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -3743,9 +3810,9 @@ TEST(FastCDRTests, ArrayOctet)
     uint8_t octet_array_2_value[N_ARR_ELEMENTS];
 
     EXPECT_NO_THROW(
-    {
-        cdr_des.deserializeArray(octet_array_2_value, 5);
-    });
+        {
+            cdr_des.deserializeArray(octet_array_2_value, 5);
+        });
 
     EXPECT_ARRAY_EQ(octet_array_2_value, octet_array_2_t, 5);
 
@@ -3757,18 +3824,18 @@ TEST(FastCDRTests, ArrayOctet)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad.serializeArray(octet_array_2_t, 5);
-    },
+        {
+            cdr_ser_bad.serializeArray(octet_array_2_t, 5);
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad.deserializeArray(octet_array_2_value, 5);
-    },
+        {
+            cdr_des_bad.deserializeArray(octet_array_2_value, 5);
+        },
         NotEnoughMemoryException);
 }
 
@@ -3782,9 +3849,9 @@ TEST(FastCDRTests, ArrayChar)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser.serializeArray(char_array_2_t, 5);
-    });
+        {
+            cdr_ser.serializeArray(char_array_2_t, 5);
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -3792,9 +3859,9 @@ TEST(FastCDRTests, ArrayChar)
     char char_array_2_value[N_ARR_ELEMENTS];
 
     EXPECT_NO_THROW(
-    {
-        cdr_des.deserializeArray(char_array_2_value, 5);
-    });
+        {
+            cdr_des.deserializeArray(char_array_2_value, 5);
+        });
 
     EXPECT_ARRAY_EQ(char_array_2_value, char_array_2_t, 5);
 
@@ -3806,18 +3873,18 @@ TEST(FastCDRTests, ArrayChar)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad.serializeArray(char_array_2_t, 5);
-    },
+        {
+            cdr_ser_bad.serializeArray(char_array_2_t, 5);
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad.deserializeArray(char_array_2_value, 5);
-    },
+        {
+            cdr_des_bad.deserializeArray(char_array_2_value, 5);
+        },
         NotEnoughMemoryException);
 }
 
@@ -3831,9 +3898,9 @@ TEST(FastCDRTests, ArrayWChar)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser.serializeArray(wchar_array_2_t, 5);
-    });
+        {
+            cdr_ser.serializeArray(wchar_array_2_t, 5);
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -3841,9 +3908,9 @@ TEST(FastCDRTests, ArrayWChar)
     wchar_t char_array_2_value[N_ARR_ELEMENTS];
 
     EXPECT_NO_THROW(
-    {
-        cdr_des.deserializeArray(char_array_2_value, 5);
-    });
+        {
+            cdr_des.deserializeArray(char_array_2_value, 5);
+        });
 
     EXPECT_ARRAY_EQ(char_array_2_value, wchar_array_2_t, 5);
 
@@ -3855,18 +3922,18 @@ TEST(FastCDRTests, ArrayWChar)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad.serializeArray(wchar_array_2_t, 5);
-    },
+        {
+            cdr_ser_bad.serializeArray(wchar_array_2_t, 5);
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad.deserializeArray(char_array_2_value, 5);
-    },
+        {
+            cdr_des_bad.deserializeArray(char_array_2_value, 5);
+        },
         NotEnoughMemoryException);
 }
 
@@ -3880,9 +3947,9 @@ TEST(FastCDRTests, ArrayInt8)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser.serializeArray(int8_array_2_t, 5);
-    });
+        {
+            cdr_ser.serializeArray(int8_array_2_t, 5);
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -3890,9 +3957,9 @@ TEST(FastCDRTests, ArrayInt8)
     int8_t int8_array_2_value[N_ARR_ELEMENTS];
 
     EXPECT_NO_THROW(
-    {
-        cdr_des.deserializeArray(int8_array_2_value, 5);
-    });
+        {
+            cdr_des.deserializeArray(int8_array_2_value, 5);
+        });
 
     EXPECT_ARRAY_EQ(int8_array_2_value, int8_array_2_t, 5);
 
@@ -3904,18 +3971,18 @@ TEST(FastCDRTests, ArrayInt8)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad.serializeArray(int8_array_2_t, 5);
-    },
+        {
+            cdr_ser_bad.serializeArray(int8_array_2_t, 5);
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad.deserializeArray(int8_array_2_value, 5);
-    },
+        {
+            cdr_des_bad.deserializeArray(int8_array_2_value, 5);
+        },
         NotEnoughMemoryException);
 }
 
@@ -3929,9 +3996,9 @@ TEST(FastCDRTests, ArrayUnsignedShort)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser.serializeArray(ushort_array_2_t, 5);
-    });
+        {
+            cdr_ser.serializeArray(ushort_array_2_t, 5);
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -3939,9 +4006,9 @@ TEST(FastCDRTests, ArrayUnsignedShort)
     uint16_t ushort_array_2_value[N_ARR_ELEMENTS];
 
     EXPECT_NO_THROW(
-    {
-        cdr_des.deserializeArray(ushort_array_2_value, 5);
-    });
+        {
+            cdr_des.deserializeArray(ushort_array_2_value, 5);
+        });
 
     EXPECT_ARRAY_EQ(ushort_array_2_value, ushort_array_2_t, 5);
 
@@ -3953,18 +4020,18 @@ TEST(FastCDRTests, ArrayUnsignedShort)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad.serializeArray(ushort_array_2_t, 5);
-    },
+        {
+            cdr_ser_bad.serializeArray(ushort_array_2_t, 5);
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad.deserializeArray(ushort_array_2_value, 5);
-    },
+        {
+            cdr_des_bad.deserializeArray(ushort_array_2_value, 5);
+        },
         NotEnoughMemoryException);
 }
 
@@ -3978,9 +4045,9 @@ TEST(FastCDRTests, ArrayShort)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser.serializeArray(short_array_2_t, 5);
-    });
+        {
+            cdr_ser.serializeArray(short_array_2_t, 5);
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -3988,9 +4055,9 @@ TEST(FastCDRTests, ArrayShort)
     int16_t short_array_2_value[N_ARR_ELEMENTS];
 
     EXPECT_NO_THROW(
-    {
-        cdr_des.deserializeArray(short_array_2_value, 5);
-    });
+        {
+            cdr_des.deserializeArray(short_array_2_value, 5);
+        });
 
     EXPECT_ARRAY_EQ(short_array_2_value, short_array_2_t, 5);
 
@@ -4002,18 +4069,18 @@ TEST(FastCDRTests, ArrayShort)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad.serializeArray(short_array_2_t, 5);
-    },
+        {
+            cdr_ser_bad.serializeArray(short_array_2_t, 5);
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad.deserializeArray(short_array_2_value, 5);
-    },
+        {
+            cdr_des_bad.deserializeArray(short_array_2_value, 5);
+        },
         NotEnoughMemoryException);
 }
 
@@ -4027,9 +4094,9 @@ TEST(FastCDRTests, ArrayUnsignedLong)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser.serializeArray(ulong_array_2_t, 5);
-    });
+        {
+            cdr_ser.serializeArray(ulong_array_2_t, 5);
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -4037,9 +4104,9 @@ TEST(FastCDRTests, ArrayUnsignedLong)
     uint32_t ulong_array_2_value[N_ARR_ELEMENTS];
 
     EXPECT_NO_THROW(
-    {
-        cdr_des.deserializeArray(ulong_array_2_value, 5);
-    });
+        {
+            cdr_des.deserializeArray(ulong_array_2_value, 5);
+        });
 
     EXPECT_ARRAY_EQ(ulong_array_2_value, ulong_array_2_t, 5);
 
@@ -4051,18 +4118,18 @@ TEST(FastCDRTests, ArrayUnsignedLong)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad.serializeArray(ulong_array_2_t, 5);
-    },
+        {
+            cdr_ser_bad.serializeArray(ulong_array_2_t, 5);
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad.deserializeArray(ulong_array_2_value, 5);
-    },
+        {
+            cdr_des_bad.deserializeArray(ulong_array_2_value, 5);
+        },
         NotEnoughMemoryException);
 }
 
@@ -4076,9 +4143,9 @@ TEST(FastCDRTests, ArrayLong)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser.serializeArray(long_array_2_t, 5);
-    });
+        {
+            cdr_ser.serializeArray(long_array_2_t, 5);
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -4086,9 +4153,9 @@ TEST(FastCDRTests, ArrayLong)
     int32_t long_array_2_value[N_ARR_ELEMENTS];
 
     EXPECT_NO_THROW(
-    {
-        cdr_des.deserializeArray(long_array_2_value, 5);
-    });
+        {
+            cdr_des.deserializeArray(long_array_2_value, 5);
+        });
 
     EXPECT_ARRAY_EQ(long_array_2_value, long_array_2_t, 5);
 
@@ -4100,18 +4167,18 @@ TEST(FastCDRTests, ArrayLong)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad.serializeArray(long_array_2_t, 5);
-    },
+        {
+            cdr_ser_bad.serializeArray(long_array_2_t, 5);
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad.deserializeArray(long_array_2_value, 5);
-    },
+        {
+            cdr_des_bad.deserializeArray(long_array_2_value, 5);
+        },
         NotEnoughMemoryException);
 }
 
@@ -4125,9 +4192,9 @@ TEST(FastCDRTests, ArrayUnsignedLongLong)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser.serializeArray(ulonglong_array_2_t, 5);
-    });
+        {
+            cdr_ser.serializeArray(ulonglong_array_2_t, 5);
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -4135,9 +4202,9 @@ TEST(FastCDRTests, ArrayUnsignedLongLong)
     uint64_t ulonglong_array_2_value[N_ARR_ELEMENTS];
 
     EXPECT_NO_THROW(
-    {
-        cdr_des.deserializeArray(ulonglong_array_2_value, 5);
-    });
+        {
+            cdr_des.deserializeArray(ulonglong_array_2_value, 5);
+        });
 
     EXPECT_ARRAY_EQ(ulonglong_array_2_value, ulonglong_array_2_t, 5);
 
@@ -4149,18 +4216,18 @@ TEST(FastCDRTests, ArrayUnsignedLongLong)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad.serializeArray(ulonglong_array_2_t, 5);
-    },
+        {
+            cdr_ser_bad.serializeArray(ulonglong_array_2_t, 5);
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad.deserializeArray(ulonglong_array_2_value, 5);
-    },
+        {
+            cdr_des_bad.deserializeArray(ulonglong_array_2_value, 5);
+        },
         NotEnoughMemoryException);
 }
 
@@ -4174,9 +4241,9 @@ TEST(FastCDRTests, ArrayLongLong)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser.serializeArray(longlong_array_2_t, 5);
-    });
+        {
+            cdr_ser.serializeArray(longlong_array_2_t, 5);
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -4184,9 +4251,9 @@ TEST(FastCDRTests, ArrayLongLong)
     int64_t longlong_array_2_value[N_ARR_ELEMENTS];
 
     EXPECT_NO_THROW(
-    {
-        cdr_des.deserializeArray(longlong_array_2_value, 5);
-    });
+        {
+            cdr_des.deserializeArray(longlong_array_2_value, 5);
+        });
 
     EXPECT_ARRAY_EQ(longlong_array_2_value, longlong_array_2_t, 5);
 
@@ -4198,18 +4265,18 @@ TEST(FastCDRTests, ArrayLongLong)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad.serializeArray(longlong_array_2_t, 5);
-    },
+        {
+            cdr_ser_bad.serializeArray(longlong_array_2_t, 5);
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad.deserializeArray(longlong_array_2_value, 5);
-    },
+        {
+            cdr_des_bad.deserializeArray(longlong_array_2_value, 5);
+        },
         NotEnoughMemoryException);
 }
 
@@ -4223,9 +4290,9 @@ TEST(FastCDRTests, ArrayFloat)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser.serializeArray(float_array_2_t, 5);
-    });
+        {
+            cdr_ser.serializeArray(float_array_2_t, 5);
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -4233,9 +4300,9 @@ TEST(FastCDRTests, ArrayFloat)
     float float_array_2_value[N_ARR_ELEMENTS];
 
     EXPECT_NO_THROW(
-    {
-        cdr_des.deserializeArray(float_array_2_value, 5);
-    });
+        {
+            cdr_des.deserializeArray(float_array_2_value, 5);
+        });
 
     EXPECT_ARRAY_FLOAT_EQ(float_array_2_value, float_array_2_t, 5);
 
@@ -4247,18 +4314,18 @@ TEST(FastCDRTests, ArrayFloat)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad.serializeArray(float_array_2_t, 5);
-    },
+        {
+            cdr_ser_bad.serializeArray(float_array_2_t, 5);
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad.deserializeArray(float_array_2_value, 5);
-    },
+        {
+            cdr_des_bad.deserializeArray(float_array_2_value, 5);
+        },
         NotEnoughMemoryException);
 }
 
@@ -4272,9 +4339,9 @@ TEST(FastCDRTests, ArrayDouble)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser.serializeArray(double_array_2_t, 5);
-    });
+        {
+            cdr_ser.serializeArray(double_array_2_t, 5);
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -4282,9 +4349,9 @@ TEST(FastCDRTests, ArrayDouble)
     double double_array_2_value[N_ARR_ELEMENTS];
 
     EXPECT_NO_THROW(
-    {
-        cdr_des.deserializeArray(double_array_2_value, 5);
-    });
+        {
+            cdr_des.deserializeArray(double_array_2_value, 5);
+        });
 
     EXPECT_ARRAY_DOUBLE_EQ(double_array_2_value, double_array_2_t, 5);
 
@@ -4296,18 +4363,18 @@ TEST(FastCDRTests, ArrayDouble)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad.serializeArray(double_array_2_t, 5);
-    },
+        {
+            cdr_ser_bad.serializeArray(double_array_2_t, 5);
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad.deserializeArray(double_array_2_value, 5);
-    },
+        {
+            cdr_des_bad.deserializeArray(double_array_2_value, 5);
+        },
         NotEnoughMemoryException);
 }
 
@@ -4321,9 +4388,9 @@ TEST(FastCDRTests, ArrayLongDouble)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser.serializeArray(ldouble_array_2_t, 5);
-    });
+        {
+            cdr_ser.serializeArray(ldouble_array_2_t, 5);
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -4331,9 +4398,9 @@ TEST(FastCDRTests, ArrayLongDouble)
     long double ldouble_array_2_value[N_ARR_ELEMENTS];
 
     EXPECT_NO_THROW(
-    {
-        cdr_des.deserializeArray(ldouble_array_2_value, 5);
-    });
+        {
+            cdr_des.deserializeArray(ldouble_array_2_value, 5);
+        });
 
     EXPECT_ARRAY_LONG_DOUBLE_EQ(ldouble_array_2_value, ldouble_array_2_t, 5);
 
@@ -4345,18 +4412,18 @@ TEST(FastCDRTests, ArrayLongDouble)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad.serializeArray(ldouble_array_2_t, 5);
-    },
+        {
+            cdr_ser_bad.serializeArray(ldouble_array_2_t, 5);
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad.deserializeArray(ldouble_array_2_value, 5);
-    },
+        {
+            cdr_des_bad.deserializeArray(ldouble_array_2_value, 5);
+        },
         NotEnoughMemoryException);
 }
 
@@ -4370,9 +4437,9 @@ TEST(FastCDRTests, ArrayBoolean)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser.serializeArray(bool_array_2_t, 5);
-    });
+        {
+            cdr_ser.serializeArray(bool_array_2_t, 5);
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -4380,9 +4447,9 @@ TEST(FastCDRTests, ArrayBoolean)
     bool bool_array_2_value[N_ARR_ELEMENTS];
 
     EXPECT_NO_THROW(
-    {
-        cdr_des.deserializeArray(bool_array_2_value, 5);
-    });
+        {
+            cdr_des.deserializeArray(bool_array_2_value, 5);
+        });
 
     EXPECT_ARRAY_EQ(bool_array_2_value, bool_array_2_t, 5);
 
@@ -4394,18 +4461,18 @@ TEST(FastCDRTests, ArrayBoolean)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad.serializeArray(bool_array_2_t, 5);
-    },
+        {
+            cdr_ser_bad.serializeArray(bool_array_2_t, 5);
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad.deserializeArray(bool_array_2_value, 5);
-    },
+        {
+            cdr_des_bad.deserializeArray(bool_array_2_value, 5);
+        },
         NotEnoughMemoryException);
 }
 
@@ -4419,9 +4486,9 @@ TEST(FastCDRTests, ArrayString)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser.serializeArray(string_array_2_t, 5);
-    });
+        {
+            cdr_ser.serializeArray(string_array_2_t, 5);
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -4429,9 +4496,9 @@ TEST(FastCDRTests, ArrayString)
     std::string string_array_2_value[N_ARR_ELEMENTS];
 
     EXPECT_NO_THROW(
-    {
-        cdr_des.deserializeArray(string_array_2_value, 5);
-    });
+        {
+            cdr_des.deserializeArray(string_array_2_value, 5);
+        });
 
     EXPECT_ARRAY_EQ(string_array_2_value, string_array_2_t, 5);
 
@@ -4443,18 +4510,18 @@ TEST(FastCDRTests, ArrayString)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad.serializeArray(string_array_2_t, 5);
-    },
+        {
+            cdr_ser_bad.serializeArray(string_array_2_t, 5);
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad.deserializeArray(string_array_2_value, 5);
-    },
+        {
+            cdr_des_bad.deserializeArray(string_array_2_value, 5);
+        },
         NotEnoughMemoryException);
 }
 
@@ -4468,9 +4535,9 @@ TEST(FastCDRTests, ArrayWString)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser.serializeArray(wstring_array_2_t, 5);
-    });
+        {
+            cdr_ser.serializeArray(wstring_array_2_t, 5);
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -4478,9 +4545,9 @@ TEST(FastCDRTests, ArrayWString)
     std::wstring string_array_2_value[N_ARR_ELEMENTS];
 
     EXPECT_NO_THROW(
-    {
-        cdr_des.deserializeArray(string_array_2_value, 5);
-    });
+        {
+            cdr_des.deserializeArray(string_array_2_value, 5);
+        });
 
     EXPECT_ARRAY_EQ(string_array_2_value, wstring_array_2_t, 5);
 
@@ -4492,18 +4559,18 @@ TEST(FastCDRTests, ArrayWString)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad.serializeArray(wstring_array_2_t, 5);
-    },
+        {
+            cdr_ser_bad.serializeArray(wstring_array_2_t, 5);
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad.deserializeArray(string_array_2_value, 5);
-    },
+        {
+            cdr_des_bad.deserializeArray(string_array_2_value, 5);
+        },
         NotEnoughMemoryException);
 }
 
@@ -4517,9 +4584,9 @@ TEST(FastCDRTests, STDVectorOctet)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << octet_vector_t;
-    });
+        {
+            cdr_ser << octet_vector_t;
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -4527,9 +4594,9 @@ TEST(FastCDRTests, STDVectorOctet)
     std::vector<uint8_t> octet_vector_value;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> octet_vector_value;
-    });
+        {
+            cdr_des >> octet_vector_value;
+        });
 
     EXPECT_EQ(octet_vector_value, octet_vector_t);
 
@@ -4541,18 +4608,18 @@ TEST(FastCDRTests, STDVectorOctet)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad << octet_vector_t;
-    },
+        {
+            cdr_ser_bad << octet_vector_t;
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad >> octet_vector_value;
-    },
+        {
+            cdr_des_bad >> octet_vector_value;
+        },
         NotEnoughMemoryException);
 }
 
@@ -4566,9 +4633,9 @@ TEST(FastCDRTests, STDVectorChar)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << char_vector_t;
-    });
+        {
+            cdr_ser << char_vector_t;
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -4576,9 +4643,9 @@ TEST(FastCDRTests, STDVectorChar)
     std::vector<char> char_vector_value;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> char_vector_value;
-    });
+        {
+            cdr_des >> char_vector_value;
+        });
 
     EXPECT_EQ(char_vector_value, char_vector_t);
 
@@ -4590,18 +4657,18 @@ TEST(FastCDRTests, STDVectorChar)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad << char_vector_t;
-    },
+        {
+            cdr_ser_bad << char_vector_t;
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad >> char_vector_value;
-    },
+        {
+            cdr_des_bad >> char_vector_value;
+        },
         NotEnoughMemoryException);
 }
 
@@ -4615,9 +4682,9 @@ TEST(FastCDRTests, STDVectorWChar)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << wchar_vector_t;
-    });
+        {
+            cdr_ser << wchar_vector_t;
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -4625,9 +4692,9 @@ TEST(FastCDRTests, STDVectorWChar)
     std::vector<wchar_t> char_vector_value;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> char_vector_value;
-    });
+        {
+            cdr_des >> char_vector_value;
+        });
 
     EXPECT_EQ(char_vector_value, wchar_vector_t);
 
@@ -4639,18 +4706,18 @@ TEST(FastCDRTests, STDVectorWChar)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad << wchar_vector_t;
-    },
+        {
+            cdr_ser_bad << wchar_vector_t;
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad >> char_vector_value;
-    },
+        {
+            cdr_des_bad >> char_vector_value;
+        },
         NotEnoughMemoryException);
 }
 
@@ -4664,9 +4731,9 @@ TEST(FastCDRTests, STDVectorInt8)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << int8_vector_t;
-    });
+        {
+            cdr_ser << int8_vector_t;
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -4674,9 +4741,9 @@ TEST(FastCDRTests, STDVectorInt8)
     std::vector<int8_t> int8_vector_value;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> int8_vector_value;
-    });
+        {
+            cdr_des >> int8_vector_value;
+        });
 
     EXPECT_EQ(int8_vector_value, int8_vector_t);
 
@@ -4688,18 +4755,18 @@ TEST(FastCDRTests, STDVectorInt8)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad << int8_vector_t;
-    },
+        {
+            cdr_ser_bad << int8_vector_t;
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad >> int8_vector_value;
-    },
+        {
+            cdr_des_bad >> int8_vector_value;
+        },
         NotEnoughMemoryException);
 }
 
@@ -4713,9 +4780,9 @@ TEST(FastCDRTests, STDVectorUnsignedShort)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << ushort_vector_t;
-    });
+        {
+            cdr_ser << ushort_vector_t;
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -4723,9 +4790,9 @@ TEST(FastCDRTests, STDVectorUnsignedShort)
     std::vector<uint16_t> ushort_vector_value;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> ushort_vector_value;
-    });
+        {
+            cdr_des >> ushort_vector_value;
+        });
 
     EXPECT_EQ(ushort_vector_value, ushort_vector_t);
 
@@ -4737,18 +4804,18 @@ TEST(FastCDRTests, STDVectorUnsignedShort)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad << ushort_vector_t;
-    },
+        {
+            cdr_ser_bad << ushort_vector_t;
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad >> ushort_vector_value;
-    },
+        {
+            cdr_des_bad >> ushort_vector_value;
+        },
         NotEnoughMemoryException);
 }
 
@@ -4762,9 +4829,9 @@ TEST(FastCDRTests, STDVectorShort)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << short_vector_t;
-    });
+        {
+            cdr_ser << short_vector_t;
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -4772,9 +4839,9 @@ TEST(FastCDRTests, STDVectorShort)
     std::vector<int16_t> short_vector_value;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> short_vector_value;
-    });
+        {
+            cdr_des >> short_vector_value;
+        });
 
     EXPECT_EQ(short_vector_value, short_vector_t);
 
@@ -4786,18 +4853,18 @@ TEST(FastCDRTests, STDVectorShort)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad << short_vector_t;
-    },
+        {
+            cdr_ser_bad << short_vector_t;
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad >> short_vector_value;
-    },
+        {
+            cdr_des_bad >> short_vector_value;
+        },
         NotEnoughMemoryException);
 }
 
@@ -4811,9 +4878,9 @@ TEST(FastCDRTests, STDVectorUnsignedLong)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << ulong_vector_t;
-    });
+        {
+            cdr_ser << ulong_vector_t;
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -4821,9 +4888,9 @@ TEST(FastCDRTests, STDVectorUnsignedLong)
     std::vector<uint32_t> ulong_vector_value;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> ulong_vector_value;
-    });
+        {
+            cdr_des >> ulong_vector_value;
+        });
 
     EXPECT_EQ(ulong_vector_value, ulong_vector_t);
 
@@ -4835,18 +4902,18 @@ TEST(FastCDRTests, STDVectorUnsignedLong)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad << ulong_vector_t;
-    },
+        {
+            cdr_ser_bad << ulong_vector_t;
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad >> ulong_vector_value;
-    },
+        {
+            cdr_des_bad >> ulong_vector_value;
+        },
         NotEnoughMemoryException);
 }
 
@@ -4860,9 +4927,9 @@ TEST(FastCDRTests, STDVectorLong)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << long_vector_t;
-    });
+        {
+            cdr_ser << long_vector_t;
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -4870,9 +4937,9 @@ TEST(FastCDRTests, STDVectorLong)
     std::vector<int32_t> long_vector_value;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> long_vector_value;
-    });
+        {
+            cdr_des >> long_vector_value;
+        });
 
     EXPECT_EQ(long_vector_value, long_vector_t);
 
@@ -4884,18 +4951,18 @@ TEST(FastCDRTests, STDVectorLong)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad << long_vector_t;
-    },
+        {
+            cdr_ser_bad << long_vector_t;
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad >> long_vector_value;
-    },
+        {
+            cdr_des_bad >> long_vector_value;
+        },
         NotEnoughMemoryException);
 }
 
@@ -4909,9 +4976,9 @@ TEST(FastCDRTests, STDVectorUnsignedLongLong)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << ulonglong_vector_t;
-    });
+        {
+            cdr_ser << ulonglong_vector_t;
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -4919,9 +4986,9 @@ TEST(FastCDRTests, STDVectorUnsignedLongLong)
     std::vector<uint64_t> ulonglong_vector_value;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> ulonglong_vector_value;
-    });
+        {
+            cdr_des >> ulonglong_vector_value;
+        });
 
     EXPECT_EQ(ulonglong_vector_value, ulonglong_vector_t);
 
@@ -4933,18 +5000,18 @@ TEST(FastCDRTests, STDVectorUnsignedLongLong)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad << ulonglong_vector_t;
-    },
+        {
+            cdr_ser_bad << ulonglong_vector_t;
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad >> ulonglong_vector_value;
-    },
+        {
+            cdr_des_bad >> ulonglong_vector_value;
+        },
         NotEnoughMemoryException);
 }
 
@@ -4958,9 +5025,9 @@ TEST(FastCDRTests, STDVectorLongLong)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << longlong_vector_t;
-    });
+        {
+            cdr_ser << longlong_vector_t;
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -4968,9 +5035,9 @@ TEST(FastCDRTests, STDVectorLongLong)
     std::vector<int64_t> longlong_vector_value;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> longlong_vector_value;
-    });
+        {
+            cdr_des >> longlong_vector_value;
+        });
 
     EXPECT_EQ(longlong_vector_value, longlong_vector_t);
 
@@ -4982,18 +5049,18 @@ TEST(FastCDRTests, STDVectorLongLong)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad << longlong_vector_t;
-    },
+        {
+            cdr_ser_bad << longlong_vector_t;
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad >> longlong_vector_value;
-    },
+        {
+            cdr_des_bad >> longlong_vector_value;
+        },
         NotEnoughMemoryException);
 }
 
@@ -5007,9 +5074,9 @@ TEST(FastCDRTests, STDVectorFloat)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << float_vector_t;
-    });
+        {
+            cdr_ser << float_vector_t;
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -5017,9 +5084,9 @@ TEST(FastCDRTests, STDVectorFloat)
     std::vector<float> float_vector_value;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> float_vector_value;
-    });
+        {
+            cdr_des >> float_vector_value;
+        });
 
     EXPECT_EQ(float_vector_value, float_vector_t);
 
@@ -5031,18 +5098,18 @@ TEST(FastCDRTests, STDVectorFloat)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad << float_vector_t;
-    },
+        {
+            cdr_ser_bad << float_vector_t;
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad >> float_vector_value;
-    },
+        {
+            cdr_des_bad >> float_vector_value;
+        },
         NotEnoughMemoryException);
 }
 
@@ -5056,9 +5123,9 @@ TEST(FastCDRTests, STDVectorDouble)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << double_vector_t;
-    });
+        {
+            cdr_ser << double_vector_t;
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -5066,9 +5133,9 @@ TEST(FastCDRTests, STDVectorDouble)
     std::vector<double> double_vector_value;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> double_vector_value;
-    });
+        {
+            cdr_des >> double_vector_value;
+        });
 
     EXPECT_EQ(double_vector_value, double_vector_t);
 
@@ -5080,18 +5147,18 @@ TEST(FastCDRTests, STDVectorDouble)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad << double_vector_t;
-    },
+        {
+            cdr_ser_bad << double_vector_t;
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad >> double_vector_value;
-    },
+        {
+            cdr_des_bad >> double_vector_value;
+        },
         NotEnoughMemoryException);
 }
 
@@ -5105,9 +5172,9 @@ TEST(FastCDRTests, STDVectorLongDouble)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << ldouble_vector_t;
-    });
+        {
+            cdr_ser << ldouble_vector_t;
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -5115,9 +5182,9 @@ TEST(FastCDRTests, STDVectorLongDouble)
     std::vector<long double> ldouble_vector_value;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> ldouble_vector_value;
-    });
+        {
+            cdr_des >> ldouble_vector_value;
+        });
 
     EXPECT_EQ(ldouble_vector_value, ldouble_vector_t);
 
@@ -5129,18 +5196,18 @@ TEST(FastCDRTests, STDVectorLongDouble)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad << ldouble_vector_t;
-    },
+        {
+            cdr_ser_bad << ldouble_vector_t;
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad >> ldouble_vector_value;
-    },
+        {
+            cdr_des_bad >> ldouble_vector_value;
+        },
         NotEnoughMemoryException);
 }
 
@@ -5154,9 +5221,9 @@ TEST(FastCDRTests, STDVectorBoolean)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << bool_vector_t;
-    });
+        {
+            cdr_ser << bool_vector_t;
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -5164,9 +5231,9 @@ TEST(FastCDRTests, STDVectorBoolean)
     std::vector<bool> bool_vector_value;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> bool_vector_value;
-    });
+        {
+            cdr_des >> bool_vector_value;
+        });
 
     EXPECT_EQ(bool_vector_value, bool_vector_t);
 
@@ -5178,18 +5245,18 @@ TEST(FastCDRTests, STDVectorBoolean)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad << bool_vector_t;
-    },
+        {
+            cdr_ser_bad << bool_vector_t;
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad >> bool_vector_value;
-    },
+        {
+            cdr_des_bad >> bool_vector_value;
+        },
         NotEnoughMemoryException);
 }
 
@@ -5203,9 +5270,9 @@ TEST(FastCDRTests, STDVectorString)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << string_vector_t;
-    });
+        {
+            cdr_ser << string_vector_t;
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -5213,9 +5280,9 @@ TEST(FastCDRTests, STDVectorString)
     std::vector<std::string> string_vector_value;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> string_vector_value;
-    });
+        {
+            cdr_des >> string_vector_value;
+        });
 
     EXPECT_EQ(string_vector_value, string_vector_t);
 
@@ -5227,18 +5294,18 @@ TEST(FastCDRTests, STDVectorString)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad << string_vector_t;
-    },
+        {
+            cdr_ser_bad << string_vector_t;
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad >> string_vector_value;
-    },
+        {
+            cdr_des_bad >> string_vector_value;
+        },
         NotEnoughMemoryException);
 }
 
@@ -5252,9 +5319,9 @@ TEST(FastCDRTests, STDVectorWString)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << wstring_vector_t;
-    });
+        {
+            cdr_ser << wstring_vector_t;
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -5262,9 +5329,9 @@ TEST(FastCDRTests, STDVectorWString)
     std::vector<std::wstring> string_vector_value;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> string_vector_value;
-    });
+        {
+            cdr_des >> string_vector_value;
+        });
 
     EXPECT_EQ(string_vector_value, wstring_vector_t);
 
@@ -5276,18 +5343,18 @@ TEST(FastCDRTests, STDVectorWString)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad << wstring_vector_t;
-    },
+        {
+            cdr_ser_bad << wstring_vector_t;
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad >> string_vector_value;
-    },
+        {
+            cdr_des_bad >> string_vector_value;
+        },
         NotEnoughMemoryException);
 }
 
@@ -5301,9 +5368,9 @@ TEST(FastCDRTests, STDTripleArrayUnsignedLong)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << triple_ulong_array_t;
-    });
+        {
+            cdr_ser << triple_ulong_array_t;
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -5311,9 +5378,9 @@ TEST(FastCDRTests, STDTripleArrayUnsignedLong)
     std::array<std::array<std::array<uint32_t, 3>, 2>, 2> triple_ulong_array_value;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> triple_ulong_array_value;
-    });
+        {
+            cdr_des >> triple_ulong_array_value;
+        });
 
     EXPECT_EQ(triple_ulong_array_value, triple_ulong_array_t);
 
@@ -5325,18 +5392,18 @@ TEST(FastCDRTests, STDTripleArrayUnsignedLong)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad << triple_ulong_array_t;
-    },
+        {
+            cdr_ser_bad << triple_ulong_array_t;
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad >> triple_ulong_array_value;
-    },
+        {
+            cdr_des_bad >> triple_ulong_array_value;
+        },
         NotEnoughMemoryException);
 }
 
@@ -5350,9 +5417,9 @@ TEST(FastCDRTests, SequenceOctet)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser.serializeSequence(octet_seq_t, 5);
-    });
+        {
+            cdr_ser.serializeSequence(octet_seq_t, 5);
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -5360,9 +5427,9 @@ TEST(FastCDRTests, SequenceOctet)
     uint8_t* octet_seq_value = NULL; size_t octet_seq_len = 0;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des.deserializeSequence(octet_seq_value, octet_seq_len);
-    });
+        {
+            cdr_des.deserializeSequence(octet_seq_value, octet_seq_len);
+        });
 
     EXPECT_EQ(octet_seq_len, 5u);
     EXPECT_ARRAY_EQ(octet_seq_value, octet_seq_t, octet_seq_len);
@@ -5377,18 +5444,18 @@ TEST(FastCDRTests, SequenceOctet)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad.serializeSequence(octet_seq_t, 5);
-    },
+        {
+            cdr_ser_bad.serializeSequence(octet_seq_t, 5);
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad.deserializeSequence(octet_seq_value, octet_seq_len);
-    },
+        {
+            cdr_des_bad.deserializeSequence(octet_seq_value, octet_seq_len);
+        },
         NotEnoughMemoryException);
 }
 
@@ -5402,9 +5469,9 @@ TEST(FastCDRTests, SequenceChar)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser.serializeSequence(char_seq_t, 5);
-    });
+        {
+            cdr_ser.serializeSequence(char_seq_t, 5);
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -5412,9 +5479,9 @@ TEST(FastCDRTests, SequenceChar)
     char* char_seq_value = NULL; size_t char_seq_len = 0;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des.deserializeSequence(char_seq_value, char_seq_len);
-    });
+        {
+            cdr_des.deserializeSequence(char_seq_value, char_seq_len);
+        });
 
     EXPECT_EQ(char_seq_len, 5u);
     EXPECT_ARRAY_EQ(char_seq_value, char_seq_t, char_seq_len);
@@ -5429,18 +5496,18 @@ TEST(FastCDRTests, SequenceChar)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad.serializeSequence(char_seq_t, 5);
-    },
+        {
+            cdr_ser_bad.serializeSequence(char_seq_t, 5);
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad.deserializeSequence(char_seq_value, char_seq_len);
-    },
+        {
+            cdr_des_bad.deserializeSequence(char_seq_value, char_seq_len);
+        },
         NotEnoughMemoryException);
 }
 
@@ -5454,9 +5521,9 @@ TEST(FastCDRTests, SequenceWChar)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser.serializeSequence(wchar_seq_t, 5);
-    });
+        {
+            cdr_ser.serializeSequence(wchar_seq_t, 5);
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -5464,9 +5531,9 @@ TEST(FastCDRTests, SequenceWChar)
     wchar_t* char_seq_value = NULL; size_t char_seq_len = 0;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des.deserializeSequence(char_seq_value, char_seq_len);
-    });
+        {
+            cdr_des.deserializeSequence(char_seq_value, char_seq_len);
+        });
 
     EXPECT_EQ(char_seq_len, 5u);
     EXPECT_ARRAY_EQ(char_seq_value, wchar_seq_t, char_seq_len);
@@ -5481,18 +5548,18 @@ TEST(FastCDRTests, SequenceWChar)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad.serializeSequence(wchar_seq_t, 5);
-    },
+        {
+            cdr_ser_bad.serializeSequence(wchar_seq_t, 5);
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad.deserializeSequence(char_seq_value, char_seq_len);
-    },
+        {
+            cdr_des_bad.deserializeSequence(char_seq_value, char_seq_len);
+        },
         NotEnoughMemoryException);
 }
 
@@ -5506,9 +5573,9 @@ TEST(FastCDRTests, SequenceInt8)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser.serializeSequence(int8_seq_t, 5);
-    });
+        {
+            cdr_ser.serializeSequence(int8_seq_t, 5);
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -5516,9 +5583,9 @@ TEST(FastCDRTests, SequenceInt8)
     int8_t* int8_seq_value = NULL; size_t int8_seq_len = 0;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des.deserializeSequence(int8_seq_value, int8_seq_len);
-    });
+        {
+            cdr_des.deserializeSequence(int8_seq_value, int8_seq_len);
+        });
 
     EXPECT_EQ(int8_seq_len, 5u);
     EXPECT_ARRAY_EQ(int8_seq_value, int8_seq_t, int8_seq_len);
@@ -5533,18 +5600,18 @@ TEST(FastCDRTests, SequenceInt8)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad.serializeSequence(int8_seq_t, 5);
-    },
+        {
+            cdr_ser_bad.serializeSequence(int8_seq_t, 5);
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad.deserializeSequence(int8_seq_value, int8_seq_len);
-    },
+        {
+            cdr_des_bad.deserializeSequence(int8_seq_value, int8_seq_len);
+        },
         NotEnoughMemoryException);
 }
 
@@ -5558,9 +5625,9 @@ TEST(FastCDRTests, SequenceUnsignedShort)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser.serializeSequence(ushort_seq_t, 5);
-    });
+        {
+            cdr_ser.serializeSequence(ushort_seq_t, 5);
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -5568,9 +5635,9 @@ TEST(FastCDRTests, SequenceUnsignedShort)
     uint16_t* ushort_seq_value = NULL; size_t ushort_seq_len = 0;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des.deserializeSequence(ushort_seq_value, ushort_seq_len);
-    });
+        {
+            cdr_des.deserializeSequence(ushort_seq_value, ushort_seq_len);
+        });
 
     EXPECT_EQ(ushort_seq_len, 5u);
     EXPECT_ARRAY_EQ(ushort_seq_value, ushort_seq_t, ushort_seq_len);
@@ -5585,18 +5652,18 @@ TEST(FastCDRTests, SequenceUnsignedShort)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad.serializeSequence(ushort_seq_t, 5);
-    },
+        {
+            cdr_ser_bad.serializeSequence(ushort_seq_t, 5);
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad.deserializeSequence(ushort_seq_value, ushort_seq_len);
-    },
+        {
+            cdr_des_bad.deserializeSequence(ushort_seq_value, ushort_seq_len);
+        },
         NotEnoughMemoryException);
 }
 
@@ -5610,9 +5677,9 @@ TEST(FastCDRTests, SequenceShort)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser.serializeSequence(short_seq_t, 5);
-    });
+        {
+            cdr_ser.serializeSequence(short_seq_t, 5);
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -5620,9 +5687,9 @@ TEST(FastCDRTests, SequenceShort)
     int16_t* short_seq_value = NULL; size_t short_seq_len = 0;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des.deserializeSequence(short_seq_value, short_seq_len);
-    });
+        {
+            cdr_des.deserializeSequence(short_seq_value, short_seq_len);
+        });
 
     EXPECT_EQ(short_seq_len, 5u);
     EXPECT_ARRAY_EQ(short_seq_value, short_seq_t, short_seq_len);
@@ -5637,18 +5704,18 @@ TEST(FastCDRTests, SequenceShort)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad.serializeSequence(short_seq_t, 5);
-    },
+        {
+            cdr_ser_bad.serializeSequence(short_seq_t, 5);
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad.deserializeSequence(short_seq_value, short_seq_len);
-    },
+        {
+            cdr_des_bad.deserializeSequence(short_seq_value, short_seq_len);
+        },
         NotEnoughMemoryException);
 }
 
@@ -5662,9 +5729,9 @@ TEST(FastCDRTests, SequenceUnsignedLong)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser.serializeSequence(ulong_seq_t, 5);
-    });
+        {
+            cdr_ser.serializeSequence(ulong_seq_t, 5);
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -5672,9 +5739,9 @@ TEST(FastCDRTests, SequenceUnsignedLong)
     uint32_t* ulong_seq_value = NULL; size_t ulong_seq_len = 0;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des.deserializeSequence(ulong_seq_value, ulong_seq_len);
-    });
+        {
+            cdr_des.deserializeSequence(ulong_seq_value, ulong_seq_len);
+        });
 
     EXPECT_EQ(ulong_seq_len, 5u);
     EXPECT_ARRAY_EQ(ulong_seq_value, ulong_seq_t, ulong_seq_len);
@@ -5689,18 +5756,18 @@ TEST(FastCDRTests, SequenceUnsignedLong)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad.serializeSequence(ulong_seq_t, 5);
-    },
+        {
+            cdr_ser_bad.serializeSequence(ulong_seq_t, 5);
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad.deserializeSequence(ulong_seq_value, ulong_seq_len);
-    },
+        {
+            cdr_des_bad.deserializeSequence(ulong_seq_value, ulong_seq_len);
+        },
         NotEnoughMemoryException);
 }
 
@@ -5714,9 +5781,9 @@ TEST(FastCDRTests, SequenceLong)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser.serializeSequence(long_seq_t, 5);
-    });
+        {
+            cdr_ser.serializeSequence(long_seq_t, 5);
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -5724,9 +5791,9 @@ TEST(FastCDRTests, SequenceLong)
     int32_t* long_seq_value = NULL; size_t long_seq_len = 0;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des.deserializeSequence(long_seq_value, long_seq_len);
-    });
+        {
+            cdr_des.deserializeSequence(long_seq_value, long_seq_len);
+        });
 
     EXPECT_EQ(long_seq_len, 5u);
     EXPECT_ARRAY_EQ(long_seq_value, long_seq_t, long_seq_len);
@@ -5741,18 +5808,18 @@ TEST(FastCDRTests, SequenceLong)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad.serializeSequence(long_seq_t, 5);
-    },
+        {
+            cdr_ser_bad.serializeSequence(long_seq_t, 5);
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad.deserializeSequence(long_seq_value, long_seq_len);
-    },
+        {
+            cdr_des_bad.deserializeSequence(long_seq_value, long_seq_len);
+        },
         NotEnoughMemoryException);
 }
 
@@ -5766,9 +5833,9 @@ TEST(FastCDRTests, SequenceUnsignedLongLong)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser.serializeSequence(ulonglong_seq_t, 5);
-    });
+        {
+            cdr_ser.serializeSequence(ulonglong_seq_t, 5);
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -5776,9 +5843,9 @@ TEST(FastCDRTests, SequenceUnsignedLongLong)
     uint64_t* ulonglong_seq_value = NULL; size_t ulonglong_seq_len = 0;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des.deserializeSequence(ulonglong_seq_value, ulonglong_seq_len);
-    });
+        {
+            cdr_des.deserializeSequence(ulonglong_seq_value, ulonglong_seq_len);
+        });
 
     EXPECT_EQ(ulonglong_seq_len, 5u);
     EXPECT_ARRAY_EQ(ulonglong_seq_value, ulonglong_seq_t, ulonglong_seq_len);
@@ -5793,18 +5860,18 @@ TEST(FastCDRTests, SequenceUnsignedLongLong)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad.serializeSequence(ulonglong_seq_t, 5);
-    },
+        {
+            cdr_ser_bad.serializeSequence(ulonglong_seq_t, 5);
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad.deserializeSequence(ulonglong_seq_value, ulonglong_seq_len);
-    },
+        {
+            cdr_des_bad.deserializeSequence(ulonglong_seq_value, ulonglong_seq_len);
+        },
         NotEnoughMemoryException);
 }
 
@@ -5818,9 +5885,9 @@ TEST(FastCDRTests, SequenceLongLong)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser.serializeSequence(longlong_seq_t, 5);
-    });
+        {
+            cdr_ser.serializeSequence(longlong_seq_t, 5);
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -5828,9 +5895,9 @@ TEST(FastCDRTests, SequenceLongLong)
     int64_t* longlong_seq_value = NULL; size_t longlong_seq_len = 0;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des.deserializeSequence(longlong_seq_value, longlong_seq_len);
-    });
+        {
+            cdr_des.deserializeSequence(longlong_seq_value, longlong_seq_len);
+        });
 
     EXPECT_EQ(longlong_seq_len, 5u);
     EXPECT_ARRAY_EQ(longlong_seq_value, longlong_seq_t, longlong_seq_len);
@@ -5845,18 +5912,18 @@ TEST(FastCDRTests, SequenceLongLong)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad.serializeSequence(longlong_seq_t, 5);
-    },
+        {
+            cdr_ser_bad.serializeSequence(longlong_seq_t, 5);
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad.deserializeSequence(longlong_seq_value, longlong_seq_len);
-    },
+        {
+            cdr_des_bad.deserializeSequence(longlong_seq_value, longlong_seq_len);
+        },
         NotEnoughMemoryException);
 }
 
@@ -5870,9 +5937,9 @@ TEST(FastCDRTests, SequenceFloat)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser.serializeSequence(float_seq_t, 5);
-    });
+        {
+            cdr_ser.serializeSequence(float_seq_t, 5);
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -5880,9 +5947,9 @@ TEST(FastCDRTests, SequenceFloat)
     float* float_seq_value = NULL; size_t float_seq_len = 0;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des.deserializeSequence(float_seq_value, float_seq_len);
-    });
+        {
+            cdr_des.deserializeSequence(float_seq_value, float_seq_len);
+        });
 
     EXPECT_EQ(float_seq_len, 5u);
     EXPECT_ARRAY_FLOAT_EQ(float_seq_value, float_seq_t, float_seq_len);
@@ -5897,18 +5964,18 @@ TEST(FastCDRTests, SequenceFloat)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad.serializeSequence(float_seq_t, 5);
-    },
+        {
+            cdr_ser_bad.serializeSequence(float_seq_t, 5);
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad.deserializeSequence(float_seq_value, float_seq_len);
-    },
+        {
+            cdr_des_bad.deserializeSequence(float_seq_value, float_seq_len);
+        },
         NotEnoughMemoryException);
 }
 
@@ -5922,9 +5989,9 @@ TEST(FastCDRTests, SequenceDouble)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser.serializeSequence(double_seq_t, 5);
-    });
+        {
+            cdr_ser.serializeSequence(double_seq_t, 5);
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -5932,9 +5999,9 @@ TEST(FastCDRTests, SequenceDouble)
     double* double_seq_value = NULL; size_t double_seq_len = 0;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des.deserializeSequence(double_seq_value, double_seq_len);
-    });
+        {
+            cdr_des.deserializeSequence(double_seq_value, double_seq_len);
+        });
 
     EXPECT_EQ(double_seq_len, 5u);
     EXPECT_ARRAY_DOUBLE_EQ(double_seq_value, double_seq_t, double_seq_len);
@@ -5949,18 +6016,18 @@ TEST(FastCDRTests, SequenceDouble)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad.serializeSequence(double_seq_t, 5);
-    },
+        {
+            cdr_ser_bad.serializeSequence(double_seq_t, 5);
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad.deserializeSequence(double_seq_value, double_seq_len);
-    },
+        {
+            cdr_des_bad.deserializeSequence(double_seq_value, double_seq_len);
+        },
         NotEnoughMemoryException);
 }
 
@@ -5974,9 +6041,9 @@ TEST(FastCDRTests, SequenceLongDouble)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser.serializeSequence(ldouble_seq_t, 5);
-    });
+        {
+            cdr_ser.serializeSequence(ldouble_seq_t, 5);
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -5984,9 +6051,9 @@ TEST(FastCDRTests, SequenceLongDouble)
     long double* ldouble_seq_value = NULL; size_t ldouble_seq_len = 0;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des.deserializeSequence(ldouble_seq_value, ldouble_seq_len);
-    });
+        {
+            cdr_des.deserializeSequence(ldouble_seq_value, ldouble_seq_len);
+        });
 
     EXPECT_EQ(ldouble_seq_len, 5u);
     EXPECT_ARRAY_LONG_DOUBLE_EQ(ldouble_seq_value, ldouble_seq_t, ldouble_seq_len);
@@ -6001,18 +6068,18 @@ TEST(FastCDRTests, SequenceLongDouble)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad.serializeSequence(ldouble_seq_t, 5);
-    },
+        {
+            cdr_ser_bad.serializeSequence(ldouble_seq_t, 5);
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad.deserializeSequence(ldouble_seq_value, ldouble_seq_len);
-    },
+        {
+            cdr_des_bad.deserializeSequence(ldouble_seq_value, ldouble_seq_len);
+        },
         NotEnoughMemoryException);
 }
 
@@ -6026,9 +6093,9 @@ TEST(FastCDRTests, SequenceBoolean)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser.serializeSequence(bool_seq_t, 5);
-    });
+        {
+            cdr_ser.serializeSequence(bool_seq_t, 5);
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -6036,9 +6103,9 @@ TEST(FastCDRTests, SequenceBoolean)
     bool* bool_seq_value = NULL; size_t bool_seq_len = 0;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des.deserializeSequence(bool_seq_value, bool_seq_len);
-    });
+        {
+            cdr_des.deserializeSequence(bool_seq_value, bool_seq_len);
+        });
 
     EXPECT_EQ(bool_seq_len, 5u);
     EXPECT_ARRAY_EQ(bool_seq_value, bool_seq_t, bool_seq_len);
@@ -6053,18 +6120,18 @@ TEST(FastCDRTests, SequenceBoolean)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad.serializeSequence(bool_seq_t, 5);
-    },
+        {
+            cdr_ser_bad.serializeSequence(bool_seq_t, 5);
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad.deserializeSequence(bool_seq_value, bool_seq_len);
-    },
+        {
+            cdr_des_bad.deserializeSequence(bool_seq_value, bool_seq_len);
+        },
         NotEnoughMemoryException);
 }
 
@@ -6078,9 +6145,9 @@ TEST(FastCDRTests, SequenceString)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser.serializeSequence(string_seq_t, 5);
-    });
+        {
+            cdr_ser.serializeSequence(string_seq_t, 5);
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -6088,9 +6155,9 @@ TEST(FastCDRTests, SequenceString)
     std::string* string_seq_value = NULL; size_t string_seq_len = 0;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des.deserializeSequence(string_seq_value, string_seq_len);
-    });
+        {
+            cdr_des.deserializeSequence(string_seq_value, string_seq_len);
+        });
 
     EXPECT_EQ(string_seq_len, 5u);
     EXPECT_ARRAY_EQ(string_seq_value, string_seq_t, string_seq_len);
@@ -6105,18 +6172,18 @@ TEST(FastCDRTests, SequenceString)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad.serializeSequence(string_seq_t, 5);
-    },
+        {
+            cdr_ser_bad.serializeSequence(string_seq_t, 5);
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad.deserializeSequence(string_seq_value, string_seq_len);
-    },
+        {
+            cdr_des_bad.deserializeSequence(string_seq_value, string_seq_len);
+        },
         NotEnoughMemoryException);
 }
 
@@ -6130,9 +6197,9 @@ TEST(FastCDRTests, SequenceWString)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser.serializeSequence(wstring_seq_t, 5);
-    });
+        {
+            cdr_ser.serializeSequence(wstring_seq_t, 5);
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -6140,9 +6207,9 @@ TEST(FastCDRTests, SequenceWString)
     std::wstring* string_seq_value = NULL; size_t string_seq_len = 0;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des.deserializeSequence(string_seq_value, string_seq_len);
-    });
+        {
+            cdr_des.deserializeSequence(string_seq_value, string_seq_len);
+        });
 
     EXPECT_EQ(string_seq_len, 5u);
     EXPECT_ARRAY_EQ(string_seq_value, wstring_seq_t, string_seq_len);
@@ -6157,18 +6224,18 @@ TEST(FastCDRTests, SequenceWString)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad.serializeSequence(wstring_seq_t, 5);
-    },
+        {
+            cdr_ser_bad.serializeSequence(wstring_seq_t, 5);
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad.deserializeSequence(string_seq_value, string_seq_len);
-    },
+        {
+            cdr_des_bad.deserializeSequence(string_seq_value, string_seq_len);
+        },
         NotEnoughMemoryException);
 }
 
@@ -6182,9 +6249,9 @@ TEST(FastCDRTests, CString)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser.serialize(c_string_t);
-    });
+        {
+            cdr_ser.serialize(c_string_t);
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -6192,9 +6259,9 @@ TEST(FastCDRTests, CString)
     char* c_string_value = NULL;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des.deserialize(c_string_value);
-    });
+        {
+            cdr_des.deserialize(c_string_value);
+        });
 
     EXPECT_EQ(strcmp(c_string_value, c_string_t), 0);
 
@@ -6208,18 +6275,18 @@ TEST(FastCDRTests, CString)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad.serialize(c_string_t);
-    },
+        {
+            cdr_ser_bad.serialize(c_string_t);
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad.deserialize(c_string_value);
-    },
+        {
+            cdr_des_bad.deserialize(c_string_value);
+        },
         NotEnoughMemoryException);
 }
 
@@ -6233,9 +6300,9 @@ TEST(FastCDRTests, CWString)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser.serialize(c_wstring_t);
-    });
+        {
+            cdr_ser.serialize(c_wstring_t);
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -6243,9 +6310,9 @@ TEST(FastCDRTests, CWString)
     wchar_t* c_string_value = NULL;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des.deserialize(c_string_value);
-    });
+        {
+            cdr_des.deserialize(c_string_value);
+        });
 
     EXPECT_EQ(wcscmp(c_string_value, c_wstring_t), 0);
 
@@ -6259,18 +6326,18 @@ TEST(FastCDRTests, CWString)
     FastCdr cdr_ser_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_ser_bad.serialize(c_wstring_t);
-    },
+        {
+            cdr_ser_bad.serialize(c_wstring_t);
+        },
         NotEnoughMemoryException);
 
     // Deserialization.
     FastCdr cdr_des_bad(cdrbuffer_bad);
 
     EXPECT_THROW(
-    {
-        cdr_des_bad.deserialize(c_string_value);
-    },
+        {
+            cdr_des_bad.deserialize(c_string_value);
+        },
         NotEnoughMemoryException);
 }
 
@@ -6284,40 +6351,48 @@ TEST(FastCDRTests, Complete)
     FastCdr cdr_ser(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser << octet_t << char_t << int8 << ushort_t << short_t << ulong_t << long_t << ulonglong_t << longlong_t <<
-            float_tt << double_tt << ldouble_tt << bool_t << string_t;
-        cdr_ser << octet_array_t << char_array_t << int8_array_t << ushort_array_t << short_array_t << ulong_array_t <<
-            long_array_t << ulonglong_array_t << longlong_array_t << float_array_t << double_array_t << ldouble_array_t << bool_array_t;
-        cdr_ser.serializeArray(octet_array_2_t,
-        5).serializeArray(char_array_2_t, 5).serializeArray(int8_array_2_t, 5).
-                serializeArray(ushort_array_2_t, 5).serializeArray(short_array_2_t, 5).serializeArray(ulong_array_2_t,
-        5).
-                serializeArray(long_array_2_t, 5).serializeArray(ulonglong_array_2_t,
-        5).serializeArray(longlong_array_2_t, 5).
-                serializeArray(float_array_2_t, 5).serializeArray(double_array_2_t, 5).serializeArray(ldouble_array_2_t,
-        5).
-                serializeArray(bool_array_2_t,
-        5);
-        cdr_ser << octet_vector_t << char_vector_t << int8_vector_t << ushort_vector_t << short_vector_t << ulong_vector_t <<
-            long_vector_t << ulonglong_vector_t << longlong_vector_t << float_vector_t << double_vector_t <<
-            ldouble_vector_t << bool_vector_t;
-        cdr_ser << triple_ulong_array_t;
-        cdr_ser.serializeSequence(octet_seq_t, 5).serializeSequence(char_seq_t, 5).serializeSequence(int8_seq_t, 5).
-                serializeSequence(ushort_seq_t, 5).serializeSequence(short_seq_t, 5).serializeSequence(ulong_seq_t, 5).
-                serializeSequence(long_seq_t, 5).serializeSequence(ulonglong_seq_t, 5).serializeSequence(longlong_seq_t,
-        5).
-                serializeSequence(float_seq_t, 5).serializeSequence(double_seq_t, 5).serializeSequence(ldouble_seq_t,
-        5);
-        cdr_ser.serialize(c_string_t);
-        // Wstring and wchar
-        cdr_ser << wchar << wstring_t;
-        cdr_ser.serializeArray(wchar_array_2_t, 5).serializeArray(wstring_array_2_t, 5);
-        cdr_ser << wchar_array_t << wstring_array_t;
-        cdr_ser << wchar_vector_t << wstring_vector_t;
-        cdr_ser.serializeSequence(wchar_seq_t, 5).serializeSequence(wstring_seq_t, 5);
-        cdr_ser.serialize(c_wstring_t);
-    });
+        {
+            cdr_ser << octet_t << char_t << int8 << ushort_t << short_t << ulong_t << long_t << ulonglong_t
+                    << longlong_t
+                    << float_tt << double_tt << ldouble_tt << bool_t << string_t;
+            cdr_ser << octet_array_t << char_array_t << int8_array_t << ushort_array_t << short_array_t << ulong_array_t
+                    << long_array_t << ulonglong_array_t << longlong_array_t << float_array_t << double_array_t
+                    << ldouble_array_t << bool_array_t;
+            cdr_ser.serializeArray(octet_array_2_t,
+            5).serializeArray(char_array_2_t, 5).serializeArray(int8_array_2_t, 5).
+                    serializeArray(ushort_array_2_t, 5).serializeArray(short_array_2_t,
+            5).serializeArray(ulong_array_2_t,
+            5).
+                    serializeArray(long_array_2_t, 5).serializeArray(ulonglong_array_2_t,
+            5).serializeArray(longlong_array_2_t, 5).
+                    serializeArray(float_array_2_t, 5).serializeArray(double_array_2_t,
+            5).serializeArray(ldouble_array_2_t,
+            5).
+                    serializeArray(bool_array_2_t,
+            5);
+            cdr_ser << octet_vector_t << char_vector_t << int8_vector_t << ushort_vector_t << short_vector_t
+                    << ulong_vector_t
+                    << long_vector_t << ulonglong_vector_t << longlong_vector_t << float_vector_t << double_vector_t
+                    << ldouble_vector_t << bool_vector_t;
+            cdr_ser << triple_ulong_array_t;
+            cdr_ser.serializeSequence(octet_seq_t, 5).serializeSequence(char_seq_t, 5).serializeSequence(int8_seq_t, 5).
+                    serializeSequence(ushort_seq_t, 5).serializeSequence(short_seq_t, 5).serializeSequence(ulong_seq_t,
+            5).
+                    serializeSequence(long_seq_t, 5).serializeSequence(ulonglong_seq_t,
+            5).serializeSequence(longlong_seq_t,
+            5).
+                    serializeSequence(float_seq_t, 5).serializeSequence(double_seq_t,
+            5).serializeSequence(ldouble_seq_t,
+            5);
+            cdr_ser.serialize(c_string_t);
+            // Wstring and wchar
+            cdr_ser << wchar << wstring_t;
+            cdr_ser.serializeArray(wchar_array_2_t, 5).serializeArray(wstring_array_2_t, 5);
+            cdr_ser << wchar_array_t << wstring_array_t;
+            cdr_ser << wchar_vector_t << wstring_vector_t;
+            cdr_ser.serializeSequence(wchar_seq_t, 5).serializeSequence(wstring_seq_t, 5);
+            cdr_ser.serialize(c_wstring_t);
+        });
 
     // Deserialization.
     FastCdr cdr_des(cdrbuffer);
@@ -6402,44 +6477,53 @@ TEST(FastCDRTests, Complete)
     std::wstring* wstring_seq_value = NULL; size_t wstring_seq_len;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des >> octet_value >> char_value >> int8_value >> ushort_value >> short_value >> ulong_value >> long_value >>
-        ulonglong_value >> longlong_value >> float_value >> double_value >> ldouble_value >> bool_value >> string_value;
-        cdr_des >> octet_array_value >> char_array_value >> int8_array_value >> ushort_array_value >> short_array_value >>
-        ulong_array_value >> long_array_value >> ulonglong_array_value >> longlong_array_value >> float_array_value >>
-        double_array_value >> ldouble_array_value >> bool_array_value;
-        cdr_des.deserializeArray(octet_array_2_value,
-        5).deserializeArray(char_array_2_value, 5).deserializeArray(int8_array_2_value, 5).
-                deserializeArray(ushort_array_2_value, 5).deserializeArray(short_array_2_value,
-        5).deserializeArray(ulong_array_2_value, 5).
-                deserializeArray(long_array_2_value, 5).deserializeArray(ulonglong_array_2_value,
-        5).deserializeArray(longlong_array_2_value, 5).
-                deserializeArray(float_array_2_value, 5).deserializeArray(double_array_2_value,
-        5).deserializeArray(ldouble_array_2_value, 5).deserializeArray(bool_array_2_value,
-        5);
-        cdr_des >> octet_vector_value >> char_vector_value >> int8_vector_value >> ushort_vector_value >> short_vector_value >>
-        ulong_vector_value >> long_vector_value >> ulonglong_vector_value >> longlong_vector_value >> float_vector_value >>
-        double_vector_value >> ldouble_vector_value >> bool_vector_value;
-        cdr_des >> triple_ulong_array_value;
-        cdr_des.deserializeSequence(octet_seq_value, octet_seq_len).deserializeSequence(char_seq_value, char_seq_len).
-                deserializeSequence(int8_seq_value, int8_seq_len).deserializeSequence(ushort_seq_value, ushort_seq_len).
-                deserializeSequence(short_seq_value, short_seq_len).deserializeSequence(ulong_seq_value, ulong_seq_len).
-                deserializeSequence(long_seq_value, long_seq_len).deserializeSequence(ulonglong_seq_value,
-        ulonglong_seq_len).
-                deserializeSequence(longlong_seq_value, longlong_seq_len).deserializeSequence(float_seq_value,
-        float_seq_len).
-                deserializeSequence(double_seq_value, double_seq_len).deserializeSequence(ldouble_seq_value,
-        ldouble_seq_len);
-        cdr_des.deserialize(c_string_value);
-        // WString and wchar_t
-        cdr_des >> wchar_value >> wstring_value;
-        cdr_des.deserializeArray(wchar_array_2_value, 5).deserializeArray(wstring_array_2_value, 5);
-        cdr_des >> wchar_array_value >> wstring_array_value;
-        cdr_des >> wchar_vector_value >> wstring_vector_value;
-        cdr_des.deserializeSequence(wchar_seq_value, wchar_seq_len).deserializeSequence(wstring_seq_value,
-        wstring_seq_len);
-        cdr_des.deserialize(c_wstring_value);
-    });
+        {
+            cdr_des >> octet_value >> char_value >> int8_value >> ushort_value >> short_value >> ulong_value
+            >> long_value
+            >> ulonglong_value >> longlong_value >> float_value >> double_value >> ldouble_value >> bool_value
+            >> string_value;
+            cdr_des >> octet_array_value >> char_array_value >> int8_array_value >> ushort_array_value
+            >> short_array_value
+            >> ulong_array_value >> long_array_value >> ulonglong_array_value >> longlong_array_value
+            >> float_array_value
+            >> double_array_value >> ldouble_array_value >> bool_array_value;
+            cdr_des.deserializeArray(octet_array_2_value,
+            5).deserializeArray(char_array_2_value, 5).deserializeArray(int8_array_2_value, 5).
+                    deserializeArray(ushort_array_2_value, 5).deserializeArray(short_array_2_value,
+            5).deserializeArray(ulong_array_2_value, 5).
+                    deserializeArray(long_array_2_value, 5).deserializeArray(ulonglong_array_2_value,
+            5).deserializeArray(longlong_array_2_value, 5).
+                    deserializeArray(float_array_2_value, 5).deserializeArray(double_array_2_value,
+            5).deserializeArray(ldouble_array_2_value, 5).deserializeArray(bool_array_2_value,
+            5);
+            cdr_des >> octet_vector_value >> char_vector_value >> int8_vector_value >> ushort_vector_value
+            >> short_vector_value
+            >> ulong_vector_value >> long_vector_value >> ulonglong_vector_value >> longlong_vector_value
+            >> float_vector_value
+            >> double_vector_value >> ldouble_vector_value >> bool_vector_value;
+            cdr_des >> triple_ulong_array_value;
+            cdr_des.deserializeSequence(octet_seq_value, octet_seq_len).deserializeSequence(char_seq_value,
+            char_seq_len).
+                    deserializeSequence(int8_seq_value, int8_seq_len).deserializeSequence(ushort_seq_value,
+            ushort_seq_len).
+                    deserializeSequence(short_seq_value, short_seq_len).deserializeSequence(ulong_seq_value,
+            ulong_seq_len).
+                    deserializeSequence(long_seq_value, long_seq_len).deserializeSequence(ulonglong_seq_value,
+            ulonglong_seq_len).
+                    deserializeSequence(longlong_seq_value, longlong_seq_len).deserializeSequence(float_seq_value,
+            float_seq_len).
+                    deserializeSequence(double_seq_value, double_seq_len).deserializeSequence(ldouble_seq_value,
+            ldouble_seq_len);
+            cdr_des.deserialize(c_string_value);
+            // WString and wchar_t
+            cdr_des >> wchar_value >> wstring_value;
+            cdr_des.deserializeArray(wchar_array_2_value, 5).deserializeArray(wstring_array_2_value, 5);
+            cdr_des >> wchar_array_value >> wstring_array_value;
+            cdr_des >> wchar_vector_value >> wstring_vector_value;
+            cdr_des.deserializeSequence(wchar_seq_value, wchar_seq_len).deserializeSequence(wstring_seq_value,
+            wstring_seq_len);
+            cdr_des.deserialize(c_wstring_value);
+        });
 
     EXPECT_EQ(octet_value, octet_t);
     EXPECT_EQ(char_value, char_t);
@@ -6581,9 +6665,9 @@ TEST(CDRTests, ZeroSequenceAtTheEnd)
     Cdr cdr_ser_octet(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser_octet << double_tt << octet_zero_sequence;
-    });
+        {
+            cdr_ser_octet << double_tt << octet_zero_sequence;
+        });
 
     // Deserialization.
     Cdr cdr_des_octet(cdrbuffer);
@@ -6591,174 +6675,174 @@ TEST(CDRTests, ZeroSequenceAtTheEnd)
     double value = 0;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des_octet >> value >> octet_zero_sequence;
-    });
+        {
+            cdr_des_octet >> value >> octet_zero_sequence;
+        });
 
     Cdr cdr_ser_char(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser_char << double_tt << char_zero_sequence;
-    });
+        {
+            cdr_ser_char << double_tt << char_zero_sequence;
+        });
 
     // Deserialization.
     Cdr cdr_des_char(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_des_char >> value >> char_zero_sequence;
-    });
+        {
+            cdr_des_char >> value >> char_zero_sequence;
+        });
 
     Cdr cdr_ser_int8(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser_int8 << double_tt << int8_zero_sequence;
-    });
+        {
+            cdr_ser_int8 << double_tt << int8_zero_sequence;
+        });
 
     // Deserialization.
     Cdr cdr_des_int8(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_des_int8 >> value >> int8_zero_sequence;
-    });
+        {
+            cdr_des_int8 >> value >> int8_zero_sequence;
+        });
 
     Cdr cdr_ser_ushort(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser_ushort << double_tt << ushort_zero_sequence;
-    });
+        {
+            cdr_ser_ushort << double_tt << ushort_zero_sequence;
+        });
 
     // Deserialization.
     Cdr cdr_des_ushort(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_des_ushort >> value >> ushort_zero_sequence;
-    });
+        {
+            cdr_des_ushort >> value >> ushort_zero_sequence;
+        });
 
     Cdr cdr_ser_short(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser_short << double_tt << short_zero_sequence;
-    });
+        {
+            cdr_ser_short << double_tt << short_zero_sequence;
+        });
 
     // Deserialization.
     Cdr cdr_des_short(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_des_short >> value >> short_zero_sequence;
-    });
+        {
+            cdr_des_short >> value >> short_zero_sequence;
+        });
 
     Cdr cdr_ser_ulong(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser_ulong << double_tt << ulong_zero_sequence;
-    });
+        {
+            cdr_ser_ulong << double_tt << ulong_zero_sequence;
+        });
 
     // Deserialization.
     Cdr cdr_des_ulong(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_des_ulong >> value >> ulong_zero_sequence;
-    });
+        {
+            cdr_des_ulong >> value >> ulong_zero_sequence;
+        });
 
     Cdr cdr_ser_long(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser_long << double_tt << long_zero_sequence;
-    });
+        {
+            cdr_ser_long << double_tt << long_zero_sequence;
+        });
 
     // Deserialization.
     Cdr cdr_des_long(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_des_long >> value >> long_zero_sequence;
-    });
+        {
+            cdr_des_long >> value >> long_zero_sequence;
+        });
 
     Cdr cdr_ser_ulonglong(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser_ulonglong << double_tt << ulonglong_zero_sequence;
-    });
+        {
+            cdr_ser_ulonglong << double_tt << ulonglong_zero_sequence;
+        });
 
     // Deserialization.
     Cdr cdr_des_ulonglong(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_des_ulonglong >> value >> ulonglong_zero_sequence;
-    });
+        {
+            cdr_des_ulonglong >> value >> ulonglong_zero_sequence;
+        });
 
     Cdr cdr_ser_float(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser_float << double_tt << float_zero_sequence;
-    });
+        {
+            cdr_ser_float << double_tt << float_zero_sequence;
+        });
 
     // Deserialization.
     Cdr cdr_des_float(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_des_float >> value >> float_zero_sequence;
-    });
+        {
+            cdr_des_float >> value >> float_zero_sequence;
+        });
 
     Cdr cdr_ser_double(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser_double << double_tt << double_zero_sequence;
-    });
+        {
+            cdr_ser_double << double_tt << double_zero_sequence;
+        });
 
     // Deserialization.
     Cdr cdr_des_double(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_des_double >> value >> double_zero_sequence;
-    });
+        {
+            cdr_des_double >> value >> double_zero_sequence;
+        });
 
     Cdr cdr_ser_longdouble(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser_longdouble << double_tt << longdouble_zero_sequence;
-    });
+        {
+            cdr_ser_longdouble << double_tt << longdouble_zero_sequence;
+        });
 
     // Deserialization.
     Cdr cdr_des_longdouble(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_des_longdouble >> value >> longdouble_zero_sequence;
-    });
+        {
+            cdr_des_longdouble >> value >> longdouble_zero_sequence;
+        });
 
     Cdr cdr_ser_bool(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser_bool << double_tt << bool_zero_sequence;
-    });
+        {
+            cdr_ser_bool << double_tt << bool_zero_sequence;
+        });
 
     // Deserialization.
     Cdr cdr_des_bool(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_des_bool >> value >> bool_zero_sequence;
-    });
+        {
+            cdr_des_bool >> value >> bool_zero_sequence;
+        });
 }
 
 TEST(FastCDRTests, ZeroSequenceAtTheEnd)
@@ -6783,9 +6867,9 @@ TEST(FastCDRTests, ZeroSequenceAtTheEnd)
     FastCdr cdr_ser_octet(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser_octet << double_tt << octet_zero_sequence;
-    });
+        {
+            cdr_ser_octet << double_tt << octet_zero_sequence;
+        });
 
     // Deserialization.
     FastCdr cdr_des_octet(cdrbuffer);
@@ -6793,174 +6877,174 @@ TEST(FastCDRTests, ZeroSequenceAtTheEnd)
     double value = 0;
 
     EXPECT_NO_THROW(
-    {
-        cdr_des_octet >> value >> octet_zero_sequence;
-    });
+        {
+            cdr_des_octet >> value >> octet_zero_sequence;
+        });
 
     FastCdr cdr_ser_char(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser_char << double_tt << char_zero_sequence;
-    });
+        {
+            cdr_ser_char << double_tt << char_zero_sequence;
+        });
 
     // Deserialization.
     FastCdr cdr_des_char(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_des_char >> value >> char_zero_sequence;
-    });
+        {
+            cdr_des_char >> value >> char_zero_sequence;
+        });
 
     FastCdr cdr_ser_int8(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser_int8 << double_tt << int8_zero_sequence;
-    });
+        {
+            cdr_ser_int8 << double_tt << int8_zero_sequence;
+        });
 
     // Deserialization.
     FastCdr cdr_des_int8(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_des_int8 >> value >> int8_zero_sequence;
-    });
+        {
+            cdr_des_int8 >> value >> int8_zero_sequence;
+        });
 
     FastCdr cdr_ser_ushort(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser_ushort << double_tt << ushort_zero_sequence;
-    });
+        {
+            cdr_ser_ushort << double_tt << ushort_zero_sequence;
+        });
 
     // Deserialization.
     FastCdr cdr_des_ushort(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_des_ushort >> value >> ushort_zero_sequence;
-    });
+        {
+            cdr_des_ushort >> value >> ushort_zero_sequence;
+        });
 
     FastCdr cdr_ser_short(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser_short << double_tt << short_zero_sequence;
-    });
+        {
+            cdr_ser_short << double_tt << short_zero_sequence;
+        });
 
     // Deserialization.
     FastCdr cdr_des_short(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_des_short >> value >> short_zero_sequence;
-    });
+        {
+            cdr_des_short >> value >> short_zero_sequence;
+        });
 
     FastCdr cdr_ser_ulong(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser_ulong << double_tt << ulong_zero_sequence;
-    });
+        {
+            cdr_ser_ulong << double_tt << ulong_zero_sequence;
+        });
 
     // Deserialization.
     FastCdr cdr_des_ulong(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_des_ulong >> value >> ulong_zero_sequence;
-    });
+        {
+            cdr_des_ulong >> value >> ulong_zero_sequence;
+        });
 
     FastCdr cdr_ser_long(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser_long << double_tt << long_zero_sequence;
-    });
+        {
+            cdr_ser_long << double_tt << long_zero_sequence;
+        });
 
     // Deserialization.
     FastCdr cdr_des_long(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_des_long >> value >> long_zero_sequence;
-    });
+        {
+            cdr_des_long >> value >> long_zero_sequence;
+        });
 
     FastCdr cdr_ser_ulonglong(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser_ulonglong << double_tt << ulonglong_zero_sequence;
-    });
+        {
+            cdr_ser_ulonglong << double_tt << ulonglong_zero_sequence;
+        });
 
     // Deserialization.
     FastCdr cdr_des_ulonglong(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_des_ulonglong >> value >> ulonglong_zero_sequence;
-    });
+        {
+            cdr_des_ulonglong >> value >> ulonglong_zero_sequence;
+        });
 
     FastCdr cdr_ser_float(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser_float << double_tt << float_zero_sequence;
-    });
+        {
+            cdr_ser_float << double_tt << float_zero_sequence;
+        });
 
     // Deserialization.
     FastCdr cdr_des_float(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_des_float >> value >> float_zero_sequence;
-    });
+        {
+            cdr_des_float >> value >> float_zero_sequence;
+        });
 
     FastCdr cdr_ser_double(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser_double << double_tt << double_zero_sequence;
-    });
+        {
+            cdr_ser_double << double_tt << double_zero_sequence;
+        });
 
     // Deserialization.
     FastCdr cdr_des_double(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_des_double >> value >> double_zero_sequence;
-    });
+        {
+            cdr_des_double >> value >> double_zero_sequence;
+        });
 
     FastCdr cdr_ser_longdouble(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser_longdouble << double_tt << longdouble_zero_sequence;
-    });
+        {
+            cdr_ser_longdouble << double_tt << longdouble_zero_sequence;
+        });
 
     // Deserialization.
     FastCdr cdr_des_longdouble(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_des_longdouble >> value >> longdouble_zero_sequence;
-    });
+        {
+            cdr_des_longdouble >> value >> longdouble_zero_sequence;
+        });
 
     FastCdr cdr_ser_bool(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_ser_bool << double_tt << bool_zero_sequence;
-    });
+        {
+            cdr_ser_bool << double_tt << bool_zero_sequence;
+        });
 
     // Deserialization.
     FastCdr cdr_des_bool(cdrbuffer);
 
     EXPECT_NO_THROW(
-    {
-        cdr_des_bool >> value >> bool_zero_sequence;
-    });
+        {
+            cdr_des_bool >> value >> bool_zero_sequence;
+        });
 }
 
 TEST(CDRTests, LongDoubleNotEnoughMemory)

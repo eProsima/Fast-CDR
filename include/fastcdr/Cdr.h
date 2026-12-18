@@ -3203,10 +3203,14 @@ public:
         {
             deserialize(is_present);
         }
-        value.reset(is_present);
         if (is_present)
         {
-            deserialize(*value);
+            value = external<_T>{new typename external<_T>::type()};
+            deserialize(**value);
+        }
+        else
+        {
+            value.reset();
         }
         return *this;
     }

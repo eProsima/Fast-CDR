@@ -21,7 +21,7 @@
 #if !defined(FASTCDR_DYN_LINK) && !defined(FASTCDR_STATIC_LINK) \
     && !defined(EPROSIMA_ALL_DYN_LINK) && !defined(EPROSIMA_ALL_STATIC_LINK)
 #define FASTCDR_STATIC_LINK
-#endif // if !defined(FASTCDR_DYN_LINK) && !defined(FASTCDR_STATIC_LINK) && !defined(EPROSIMA_ALL_DYN_LINK) && !defined(EPROSIMA_ALL_STATIC_LINK)
+#endif // if !defined(FASTCDR_DYN_LINK) && ... && !defined(EPROSIMA_ALL_STATIC_LINK)
 
 #if defined(EPROSIMA_ALL_DYN_LINK) && !defined(FASTCDR_DYN_LINK)
 #define FASTCDR_DYN_LINK

@@ -20,6 +20,8 @@
 #include <fastcdr/exceptions/NotEnoughMemoryException.h>
 
 #include <stdio.h>
+#include <cfloat>
+#include <cstring>
 #include <limits>
 #include <iostream>
 
@@ -682,6 +684,53 @@ TEST(CDRTests, LongDouble)
 {
     check_good_case(ldouble_tt);
     check_no_space(ldouble_tt);
+}
+
+// An x87 80-bit long double stored in 16 bytes has 6 bytes of padding with indeterminate contents. They must be
+// serialized as zeros, or two equal values could be serialized differently (and get different key hashes).
+TEST(CDRTests, LongDoublePaddingIsSerializedAsZeros)
+{
+#if LDBL_MANT_DIG != 64 || FASTCDR_SIZEOF_LONG_DOUBLE != 16 || \
+    (FASTCDR_HAVE_FLOAT128 && FASTCDR_SIZEOF_LONG_DOUBLE < 16)
+    GTEST_SKIP() << "long double has no padding on this platform";
+#else
+    // Two values, with their padding filled with 0xAA.
+    const long double values[2] {1.5L, -3.25L};
+    long double dirty_values[2];
+    std::memset(dirty_values, 0xAA, sizeof(dirty_values));
+    std::memcpy(&dirty_values[0], &values[0], 10);
+    std::memcpy(&dirty_values[1], &values[1], 10);
+
+    for (Cdr::Endianness endianness : {Cdr::LITTLE_ENDIANNESS, Cdr::BIG_ENDIANNESS})
+    {
+        char buffer[48];
+        std::memset(buffer, 0x55, sizeof(buffer));
+        FastBuffer fast_buffer(buffer, sizeof(buffer));
+        Cdr cdr(fast_buffer, endianness, CdrVersion::XCDRv2);
+        cdr.serialize(dirty_values[0]);
+        cdr.serialize_array(dirty_values, 2);
+        ASSERT_EQ(48u, cdr.get_serialized_data_length());
+
+        // The padding is at the end of a little endian value and at the beginning of a big endian one.
+        const std::size_t padding_begin {Cdr::LITTLE_ENDIANNESS == endianness ? 10u : 0u};
+        for (std::size_t value = 0; value < 3; ++value)
+        {
+            for (std::size_t byte = padding_begin; byte < padding_begin + 6; ++byte)
+            {
+                EXPECT_EQ(0, buffer[value * 16 + byte]) << "value " << value << ", byte " << byte;
+            }
+        }
+
+        cdr.reset();
+        long double deserialized_value {0};
+        long double deserialized_array[2] {0, 0};
+        cdr.deserialize(deserialized_value);
+        cdr.deserialize_array(deserialized_array, 2);
+        EXPECT_EQ(values[0], deserialized_value);
+        EXPECT_EQ(values[0], deserialized_array[0]);
+        EXPECT_EQ(values[1], deserialized_array[1]);
+    }
+#endif // LDBL_MANT_DIG != 64 || FASTCDR_SIZEOF_LONG_DOUBLE != 16 || ...
 }
 
 TEST(CDRTests, Boolean)

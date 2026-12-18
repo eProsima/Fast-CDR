@@ -12,6 +12,14 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+<<<<<<< HEAD
+=======
+#include <cfloat>
+#include <cstring>
+#include <limits>
+#include <memory>
+
+>>>>>>> 32b927b (Serialize the padding of an x87 long double as zeros (#395))
 #include <fastcdr/Cdr.h>
 #include <fastcdr/exceptions/BadParamException.h>
 
@@ -24,7 +32,96 @@ const Cdr::Endianness Cdr::DEFAULT_ENDIAN = BIG_ENDIANNESS;
 const Cdr::Endianness Cdr::DEFAULT_ENDIAN = LITTLE_ENDIANNESS;
 #endif // if FASTCDR_IS_BIG_ENDIAN_TARGET
 
+<<<<<<< HEAD
 CONSTEXPR size_t ALIGNMENT_LONG_DOUBLE = 8;
+=======
+constexpr std::uint16_t PID_EXTENDED = 0x3F01;
+constexpr std::uint16_t PID_EXTENDED_LENGTH = 0x8;
+constexpr std::uint16_t PID_SENTINEL = 0x3F02;
+constexpr std::uint16_t PID_SENTINEL_LENGTH = 0x0;
+constexpr std::uint16_t PID_IGNORE = 0x3F03;
+
+#if !(FASTCDR_HAVE_FLOAT128 && FASTCDR_SIZEOF_LONG_DOUBLE < 16) && FASTCDR_SIZEOF_LONG_DOUBLE == 16 && \
+    LDBL_MANT_DIG == 64
+// The long double is the x87 80-bit extended precision format stored in 16 bytes (x86 and x86-64). Only its first 10
+// bytes hold the value. The other 6 are padding with indeterminate contents, so two equal values could be serialized
+// differently and get different key hashes. They are serialized as zeros.
+#define FASTCDR_LONG_DOUBLE_HAS_PADDING 1
+
+static void copy_long_double_value(
+        const long double& value,
+        char (& buffer)[16])
+{
+    std::memset(buffer, 0, sizeof(buffer));
+    std::memcpy(buffer, &value, 10);
+}
+
+#else
+#define FASTCDR_LONG_DOUBLE_HAS_PADDING 0
+#endif // !(FASTCDR_HAVE_FLOAT128 && FASTCDR_SIZEOF_LONG_DOUBLE < 16) && FASTCDR_SIZEOF_LONG_DOUBLE == 16 && ...
+
+constexpr std::uint8_t operator ""_8u(
+        unsigned long long int value)
+{
+    return static_cast<std::uint8_t>(value);
+}
+
+inline std::size_t alignment_on_state(
+        const FastBuffer::iterator& origin,
+        const FastBuffer::iterator& offset,
+        std::size_t data_size)
+{
+    return (data_size - ((offset - origin) % data_size)) & (data_size - 1);
+}
+
+inline std::uint32_t Cdr::get_long_lc(
+        SerializedMemberSizeForNextInt serialized_member_size)
+{
+    std::uint32_t lc {0x40000000};
+
+    switch (serialized_member_size)
+    {
+        case SERIALIZED_MEMBER_SIZE_8:
+            lc =  0x70000000u;
+            break;
+        case SERIALIZED_MEMBER_SIZE_4:
+            lc =  0x60000000u;
+            break;
+        case SERIALIZED_MEMBER_SIZE:
+            lc = 0x50000000u;
+            break;
+        default:
+            break;
+    }
+
+    return lc;
+}
+
+inline std::uint32_t Cdr::get_short_lc(
+        std::size_t member_serialized_size)
+{
+    std::uint32_t lc {0xFFFFFFFFu};
+    switch (member_serialized_size)
+    {
+        case 1:
+            lc = 0x00000000u;
+            break;
+        case 2:
+            lc = 0x10000000u;
+            break;
+        case 4:
+            lc = 0x20000000u;
+            break;
+        case 8:
+            lc = 0x30000000u;
+            break;
+        default:
+            break;
+    }
+
+    return lc;
+}
+>>>>>>> 32b927b (Serialize the padding of an x87 long double as zeros (#395))
 
 Cdr::state::state(
         const Cdr& cdr)
@@ -630,6 +727,10 @@ Cdr& Cdr::serialize(
 #if FASTCDR_HAVE_FLOAT128 && FASTCDR_SIZEOF_LONG_DOUBLE < 16
             __float128 tmp = ldouble_t;
             const char* dst = reinterpret_cast<const char*>(&tmp);
+#elif FASTCDR_LONG_DOUBLE_HAS_PADDING
+            char tmp[16];
+            copy_long_double_value(ldouble_t, tmp);
+            const char* dst = tmp;
 #else
             const char* dst = reinterpret_cast<const char*>(&ldouble_t);
 #endif // FASTCDR_HAVE_FLOAT128 && FASTCDR_SIZEOF_LONG_DOUBLE < 16
@@ -685,9 +786,20 @@ Cdr& Cdr::serialize(
             m_currentPosition << static_cast<long double>(0);
             m_currentPosition += sizeof(ldouble_t);
 #endif // FASTCDR_SIZEOF_LONG_DOUBLE == 8
+<<<<<<< HEAD
 #if FASTCDR_SIZEOF_LONG_DOUBLE == 8 || FASTCDR_SIZEOF_LONG_DOUBLE == 16
             m_currentPosition << ldouble_t;
             m_currentPosition += sizeof(ldouble_t);
+=======
+#if FASTCDR_LONG_DOUBLE_HAS_PADDING
+            char tmp[16];
+            copy_long_double_value(ldouble_t, tmp);
+            offset_.memcopy(tmp, sizeof(tmp));
+            offset_ += sizeof(tmp);
+#elif FASTCDR_SIZEOF_LONG_DOUBLE == 8 || FASTCDR_SIZEOF_LONG_DOUBLE == 16
+            offset_ << ldouble_t;
+            offset_ += sizeof(ldouble_t);
+>>>>>>> 32b927b (Serialize the padding of an x87 long double as zeros (#395))
 #else
 #error unsupported long double type and no __float128 available
 #endif // FASTCDR_SIZEOF_LONG_DOUBLE == 8 || FASTCDR_SIZEOF_LONG_DOUBLE == 16
@@ -1430,6 +1542,24 @@ Cdr& Cdr::serializeArray(
                 __float128 tmp = *ldouble_t;
                 m_currentPosition << tmp;
                 m_currentPosition += 16;
+            }
+        }
+#elif FASTCDR_LONG_DOUBLE_HAS_PADDING
+        for (std::size_t i = 0; i < num_elements; ++i)
+        {
+            char tmp[16];
+            copy_long_double_value(ldouble_t[i], tmp);
+            if (swap_bytes_)
+            {
+                for (std::size_t byte = sizeof(tmp); byte > 0; --byte)
+                {
+                    offset_++ << tmp[byte - 1];
+                }
+            }
+            else
+            {
+                offset_.memcopy(tmp, sizeof(tmp));
+                offset_ += sizeof(tmp);
             }
         }
 #else
@@ -2946,3 +3076,1041 @@ Cdr& Cdr::deserializeWStringSequence(
     numElements = seqLength;
     return *this;
 }
+<<<<<<< HEAD
+=======
+
+#endif // if !FASTCDR_DISABLE_WSTRINGS
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/// XCDR extensions
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+void Cdr::xcdr1_serialize_short_member_header(
+        const MemberId& member_id)
+{
+    assert(0x3F00 >= member_id.id);
+
+    make_alignment(alignment(4));
+
+    std::uint16_t flags_and_member_id = static_cast<std::uint16_t>(member_id.must_understand ? 0x4000 : 0x0) |
+            static_cast<std::uint16_t>(member_id.id);
+    serialize(flags_and_member_id);
+    std::uint16_t size = 0;
+    serialize(size);
+    reset_alignment();
+}
+
+void Cdr::xcdr1_end_short_member_header(
+        const MemberId& member_id,
+        std::size_t member_serialized_size)
+{
+    static_cast<void>(member_id);
+    assert(0x3F00 >= member_id.id);
+    assert(std::numeric_limits<std::uint16_t>::max() >= member_serialized_size );
+    make_alignment(alignment(4));
+    jump(sizeof(std::uint16_t));
+    std::uint16_t size = static_cast<std::uint16_t>(member_serialized_size);
+    serialize(size);
+}
+
+void Cdr::xcdr1_serialize_long_member_header(
+        const MemberId& member_id)
+{
+    make_alignment(alignment(4));
+
+    std::uint16_t flags_and_extended_pid = static_cast<std::uint16_t>(member_id.must_understand ? 0x4000 : 0x0) |
+            static_cast<std::uint16_t>(PID_EXTENDED);
+    serialize(flags_and_extended_pid);
+    std::uint16_t size = PID_EXTENDED_LENGTH;
+    serialize(size);
+    std::uint32_t id = member_id.id;
+    serialize(id);
+    std::uint32_t msize = 0;
+    serialize(msize);
+    reset_alignment();
+}
+
+void Cdr::xcdr1_end_long_member_header(
+        const MemberId&,
+        std::size_t member_serialized_size)
+{
+    jump(sizeof(std::uint16_t) + sizeof(std::uint16_t) + sizeof(std::uint32_t));
+    std::uint32_t msize = static_cast<std::uint32_t>(member_serialized_size);
+    serialize(msize);
+}
+
+void Cdr::xcdr1_change_to_short_member_header(
+        const MemberId& member_id,
+        std::size_t member_serialized_size)
+{
+    assert(0x3F00 >= member_id.id);
+    assert(std::numeric_limits<std::uint16_t>::max() >= member_serialized_size );
+
+    std::uint16_t flags_and_member_id = static_cast<std::uint16_t>(member_id.must_understand ? 0x4000 : 0x0) |
+            static_cast<std::uint16_t>(member_id.id);
+    serialize(flags_and_member_id);
+    std::uint16_t size = static_cast<std::uint16_t>(member_serialized_size);
+    serialize(size);
+    std::memmove(&offset_, &offset_ + 8, member_serialized_size);
+}
+
+void Cdr::xcdr1_change_to_long_member_header(
+        const MemberId& member_id,
+        std::size_t member_serialized_size)
+{
+    if (0 < (end_ - offset_ - member_serialized_size - 11))
+    {
+        std::memmove(&offset_ + 12, &offset_ + 4, member_serialized_size);
+    }
+    else
+    {
+        throw NotEnoughMemoryException(NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
+    }
+    std::uint16_t flags_and_extended_pid = static_cast<std::uint16_t>(member_id.must_understand ? 0x4000 : 0x0) |
+            static_cast<std::uint16_t>(PID_EXTENDED);
+    serialize(flags_and_extended_pid);
+    std::uint16_t size = PID_EXTENDED_LENGTH;
+    serialize(size);
+    std::uint32_t id = member_id.id;
+    serialize(id);
+    std::uint32_t msize = static_cast<std::uint32_t>(member_serialized_size);
+    serialize(msize);
+}
+
+bool Cdr::xcdr1_deserialize_member_header(
+        MemberId& member_id,
+        Cdr::state& current_state)
+{
+    bool ret_value = true;
+    std::uint16_t id = 0;
+
+    // Parameters with PID_IGNORE must be skipped
+    do
+    {
+        // The alignment bytes must be in the buffer
+        const std::size_t align = alignment(4);
+        if ((end_ - offset_) < align)
+        {
+            throw NotEnoughMemoryException(NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
+        }
+        make_alignment(align);
+        std::uint16_t flags_and_member_id = 0;
+        deserialize_framing(flags_and_member_id);
+        member_id.must_understand = (flags_and_member_id & 0x4000);
+        id = (flags_and_member_id & 0x3FFF);
+
+        if (PID_IGNORE == id)
+        {
+            std::uint16_t size = 0;
+            deserialize_framing(size);
+            if (!skip(size))
+            {
+                throw NotEnoughMemoryException(NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
+            }
+        }
+    }
+    while (PID_IGNORE == id);
+
+    if (PID_EXTENDED > id)
+    {
+        member_id.id = id;
+        std::uint16_t size = 0;
+        deserialize_framing(size);
+        current_state.member_size_ = size;
+        current_state.header_serialized_ = XCdrHeaderSelection::SHORT_HEADER;
+        reset_alignment();
+    }
+    else if (PID_EXTENDED == id) // PID_EXTENDED
+    {
+        std::uint16_t size = 0;
+        deserialize_framing(size);
+        if (PID_EXTENDED_LENGTH != size)
+        {
+            throw BadParamException("PID_EXTENDED comes with a size different than 8");
+        }
+        std::uint32_t mid = 0;
+        deserialize_framing(mid);
+        member_id.id = mid;
+        deserialize_framing(current_state.member_size_);
+        current_state.header_serialized_ = XCdrHeaderSelection::LONG_HEADER;
+        reset_alignment();
+    }
+    else if (PID_SENTINEL == id) // PID_SENTINEL
+    {
+        std::uint16_t size = 0;
+        deserialize_framing(size);
+        if (0 != size)
+        {
+            throw BadParamException("PID_SENTINEL comes with a size different than 0");
+        }
+        current_state.member_size_ = size;
+        ret_value = false;
+    }
+    else
+    {
+        // Member identifiers from 0x3F04 to 0x3FFF are reserved for future use
+        throw BadParamException("Reserved member identifier");
+    }
+
+    return ret_value;
+}
+
+void Cdr::xcdr2_serialize_short_member_header(
+        const MemberId& member_id)
+{
+    assert(0x10000000 > member_id.id);
+
+    std::uint32_t flags_and_member_id = (member_id.must_understand ? 0x80000000 : 0x0) | member_id.id;
+    serialize(flags_and_member_id);
+}
+
+void Cdr::xcdr2_end_short_member_header(
+        const MemberId& member_id,
+        std::size_t member_serialized_size)
+{
+    assert(0x10000000 > member_id.id);
+    assert(8 >= member_serialized_size);
+
+    std::uint32_t lc = get_short_lc(member_serialized_size);
+    std::uint32_t flags_and_member_id = (member_id.must_understand ? 0x80000000 : 0x0) | lc | member_id.id;
+    serialize(flags_and_member_id);
+}
+
+void Cdr::xcdr2_serialize_long_member_header(
+        const MemberId& member_id)
+{
+    assert(0x10000000 > member_id.id);
+
+    std::uint32_t flags_and_member_id = (member_id.must_understand ? 0x80000000 : 0x0) | member_id.id;
+    serialize(flags_and_member_id);
+    std::uint32_t size = 0;
+    serialize(size);
+}
+
+void Cdr::xcdr2_end_long_member_header(
+        const MemberId& member_id,
+        std::size_t member_serialized_size)
+{
+    assert(0x10000000 > member_id.id);
+
+    std::uint32_t lc = 0 == member_serialized_size ? get_long_lc(serialized_member_size_) : 0x40000000;
+    std::uint32_t flags_and_member_id = (member_id.must_understand ? 0x80000000 : 0x0) | lc | member_id.id;
+    serialize(flags_and_member_id);
+    if (0 < member_serialized_size)
+    {
+        std::uint32_t size = static_cast<std::uint32_t>(member_serialized_size);
+        serialize(size);
+    }
+}
+
+void Cdr::xcdr2_change_to_short_member_header(
+        const MemberId& member_id,
+        std::size_t member_serialized_size)
+{
+    assert(0x10000000 > member_id.id);
+    assert(8 >= member_serialized_size);
+
+    std::uint32_t lc = get_short_lc(member_serialized_size);
+    std::uint32_t flags_and_member_id = (member_id.must_understand ? 0x80000000 : 0x0) | lc | member_id.id;
+    serialize(flags_and_member_id);
+    std::memmove(&offset_, &offset_ + 4, member_serialized_size);
+}
+
+void Cdr::xcdr2_change_to_long_member_header(
+        const MemberId& member_id,
+        std::size_t member_serialized_size)
+{
+    assert(0x10000000 > member_id.id);
+
+    if (0 < (end_ - offset_ - member_serialized_size - 7))
+    {
+        std::memmove(&offset_ + 8, &offset_ + 4, member_serialized_size);
+    }
+    else
+    {
+        throw NotEnoughMemoryException(NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
+    }
+    std::uint32_t lc = get_long_lc(serialized_member_size_);
+    std::uint32_t flags_and_member_id = (member_id.must_understand ? 0x80000000 : 0x0) | lc | member_id.id;
+    serialize(flags_and_member_id);
+    std::uint32_t size = static_cast<std::uint32_t>(member_serialized_size);
+    serialize(size);
+}
+
+void Cdr::xcdr2_shrink_to_long_member_header(
+        const MemberId& member_id,
+        const FastBuffer::iterator& offset)
+{
+    assert(0x10000000 > member_id.id);
+
+    std::memmove(&offset_ + 4, &offset_ + 8, offset - offset_ - 8);
+    std::uint32_t lc = get_long_lc(serialized_member_size_);
+    std::uint32_t flags_and_member_id = (member_id.must_understand ? 0x80000000 : 0x0) | lc | member_id.id;
+    serialize(flags_and_member_id);
+}
+
+Cdr& Cdr::xcdr1_begin_serialize_member(
+        const MemberId& member_id,
+        bool is_present,
+        Cdr::state& current_state,
+        Cdr::XCdrHeaderSelection header_selection)
+{
+    static_cast<void>(is_present);
+    assert(is_present);
+    assert(MEMBER_ID_INVALID != member_id);
+    assert(MEMBER_ID_INVALID == next_member_id_ || member_id == next_member_id_);
+    assert(current_state == Cdr::state(*this));
+    assert(EncodingAlgorithmFlag::PLAIN_CDR == current_encoding_ ||
+            EncodingAlgorithmFlag::PL_CDR == current_encoding_);
+
+    if (EncodingAlgorithmFlag::PL_CDR == current_encoding_)
+    {
+        if (0x3F00 >= member_id.id)
+        {
+            switch (header_selection)
+            {
+                case XCdrHeaderSelection::AUTO_WITH_SHORT_HEADER_BY_DEFAULT:
+                case XCdrHeaderSelection::SHORT_HEADER:
+                    xcdr1_serialize_short_member_header(member_id);
+                    current_state.header_serialized_ = XCdrHeaderSelection::SHORT_HEADER;
+                    break;
+                case XCdrHeaderSelection::AUTO_WITH_LONG_HEADER_BY_DEFAULT:
+                case XCdrHeaderSelection::LONG_HEADER:
+                    xcdr1_serialize_long_member_header(member_id);
+                    current_state.header_serialized_ = XCdrHeaderSelection::LONG_HEADER;
+                    break;
+            }
+        }
+        else
+        {
+            switch (header_selection)
+            {
+                case XCdrHeaderSelection::AUTO_WITH_SHORT_HEADER_BY_DEFAULT:
+                case XCdrHeaderSelection::AUTO_WITH_LONG_HEADER_BY_DEFAULT:
+                case XCdrHeaderSelection::LONG_HEADER:
+                    xcdr1_serialize_long_member_header(member_id);
+                    current_state.header_serialized_ = XCdrHeaderSelection::LONG_HEADER;
+                    break;
+                default:
+                    throw BadParamException(
+                              "Cannot encode XCDRv1 ShortMemberHeader when member_id is bigger than 0x3F00");
+            }
+        }
+        current_state.header_selection_ = header_selection;
+    }
+    current_state.next_member_id_ = member_id;
+    next_member_id_ = MEMBER_ID_INVALID;
+
+    return *this;
+}
+
+Cdr& Cdr::xcdr1_end_serialize_member(
+        const Cdr::state& current_state)
+{
+    assert(MEMBER_ID_INVALID != current_state.next_member_id_);
+    assert(EncodingAlgorithmFlag::PLAIN_CDR == current_encoding_ ||
+            EncodingAlgorithmFlag::PL_CDR == current_encoding_);
+
+    if (EncodingAlgorithmFlag::PL_CDR == current_encoding_)
+    {
+        auto last_offset = offset_;
+        auto member_origin = origin_;
+        set_state(current_state);
+        make_alignment(alignment(4));
+        const std::size_t member_serialized_size = last_offset - offset_ -
+                (current_state.header_serialized_ == XCdrHeaderSelection::SHORT_HEADER ? 4 : 12);
+        if (member_serialized_size > std::numeric_limits<std::uint16_t>::max())
+        {
+            switch (current_state.header_serialized_)
+            {
+                case XCdrHeaderSelection::SHORT_HEADER:
+                    if (AUTO_WITH_SHORT_HEADER_BY_DEFAULT == current_state.header_selection_)
+                    {
+                        xcdr1_change_to_long_member_header(current_state.next_member_id_, member_serialized_size);
+                        member_origin += 8;
+                    }
+                    else
+                    {
+                        throw BadParamException(
+                                  "Cannot encode XCDRv1 ShortMemberHeader when serialized member size is greater than 0xFFFF");
+                    }
+                    break;
+                case XCdrHeaderSelection::LONG_HEADER:
+                    xcdr1_end_long_member_header(current_state.next_member_id_, member_serialized_size);
+                    break;
+                default:
+                    assert(false); // header_serialized_ must have only SHORT_HEADER or LONG_HEADER
+            }
+        }
+        else
+        {
+            switch (current_state.header_serialized_)
+            {
+                case XCdrHeaderSelection::SHORT_HEADER:
+                    xcdr1_end_short_member_header(current_state.next_member_id_, member_serialized_size);
+                    break;
+                case XCdrHeaderSelection::LONG_HEADER:
+                    if (LONG_HEADER == current_state.header_selection_ ||
+                            0x3F00 < current_state.next_member_id_.id)
+                    {
+                        xcdr1_end_long_member_header(current_state.next_member_id_, member_serialized_size);
+                    }
+                    else if (AUTO_WITH_LONG_HEADER_BY_DEFAULT == current_state.header_selection_)
+                    {
+                        xcdr1_change_to_short_member_header(current_state.next_member_id_, member_serialized_size);
+                        member_origin -= 8;
+                    }
+                    break;
+                default:
+                    assert(false); // header_serialized_ must have only SHORT_HEADER or LONG_HEADER
+            }
+        }
+        origin_ = member_origin; // Don't POP(origin)
+        jump(member_serialized_size);
+    }
+
+    next_member_id_ = MEMBER_ID_INVALID;
+
+    return *this;
+}
+
+Cdr& Cdr::xcdr1_begin_serialize_opt_member(
+        const MemberId& member_id,
+        bool is_present,
+        Cdr::state& current_state,
+        Cdr::XCdrHeaderSelection header_selection)
+{
+    assert(MEMBER_ID_INVALID != member_id);
+    assert(MEMBER_ID_INVALID == next_member_id_ || member_id == next_member_id_);
+    assert(current_state == Cdr::state(*this));
+    assert(EncodingAlgorithmFlag::PLAIN_CDR == current_encoding_ ||
+            EncodingAlgorithmFlag::PL_CDR == current_encoding_);
+
+    if (is_present || EncodingAlgorithmFlag::PL_CDR != current_encoding_)
+    {
+        if (0x3F00 >= member_id.id)
+        {
+            switch (header_selection)
+            {
+                case XCdrHeaderSelection::AUTO_WITH_SHORT_HEADER_BY_DEFAULT:
+                case XCdrHeaderSelection::SHORT_HEADER:
+                    xcdr1_serialize_short_member_header(member_id);
+                    current_state.header_serialized_ = XCdrHeaderSelection::SHORT_HEADER;
+                    break;
+                case XCdrHeaderSelection::AUTO_WITH_LONG_HEADER_BY_DEFAULT:
+                case XCdrHeaderSelection::LONG_HEADER:
+                    xcdr1_serialize_long_member_header(member_id);
+                    current_state.header_serialized_ = XCdrHeaderSelection::LONG_HEADER;
+                    break;
+            }
+        }
+        else
+        {
+            switch (header_selection)
+            {
+                case XCdrHeaderSelection::AUTO_WITH_SHORT_HEADER_BY_DEFAULT:
+                case XCdrHeaderSelection::AUTO_WITH_LONG_HEADER_BY_DEFAULT:
+                case XCdrHeaderSelection::LONG_HEADER:
+                    xcdr1_serialize_long_member_header(member_id);
+                    current_state.header_serialized_ = XCdrHeaderSelection::LONG_HEADER;
+                    break;
+                default:
+                    throw BadParamException(
+                              "Cannot encode XCDRv1 ShortMemberHeader when member_id is bigger than 0x3F00");
+            }
+        }
+        current_state.header_selection_ = header_selection;
+    }
+    current_state.member_size_ = is_present ? 1 : 0;
+    current_state.next_member_id_ = member_id;
+    next_member_id_ = MEMBER_ID_INVALID;
+
+    return *this;
+}
+
+Cdr& Cdr::xcdr1_end_serialize_opt_member(
+        const Cdr::state& current_state)
+{
+    assert(MEMBER_ID_INVALID != current_state.next_member_id_);
+    assert(EncodingAlgorithmFlag::PLAIN_CDR == current_encoding_ ||
+            EncodingAlgorithmFlag::PL_CDR == current_encoding_);
+
+    if (0 < current_state.member_size_)
+    {
+        auto last_offset = offset_;
+        auto member_origin = origin_;
+        set_state(current_state);
+        make_alignment(alignment(4));
+        const std::size_t member_serialized_size = last_offset - offset_ -
+                (current_state.header_serialized_ == XCdrHeaderSelection::SHORT_HEADER ? 4 : 12);
+        if (member_serialized_size > std::numeric_limits<std::uint16_t>::max())
+        {
+            switch (current_state.header_serialized_)
+            {
+                case XCdrHeaderSelection::SHORT_HEADER:
+                    if (AUTO_WITH_SHORT_HEADER_BY_DEFAULT == current_state.header_selection_)
+                    {
+                        xcdr1_change_to_long_member_header(current_state.next_member_id_, member_serialized_size);
+                        member_origin += 8;
+                    }
+                    else
+                    {
+                        throw BadParamException(
+                                  "Cannot encode XCDRv1 ShortMemberHeader when serialized member size is greater than 0xFFFF");
+                    }
+                    break;
+                case XCdrHeaderSelection::LONG_HEADER:
+                    xcdr1_end_long_member_header(current_state.next_member_id_, member_serialized_size);
+                    break;
+                default:
+                    assert(false); // header_serialized_ must have only SHORT_HEADER or LONG_HEADER
+            }
+        }
+        else
+        {
+            switch (current_state.header_serialized_)
+            {
+                case XCdrHeaderSelection::SHORT_HEADER:
+                    xcdr1_end_short_member_header(current_state.next_member_id_, member_serialized_size);
+                    break;
+                case XCdrHeaderSelection::LONG_HEADER:
+                    if (LONG_HEADER == current_state.header_selection_ ||
+                            0x3F00 < current_state.next_member_id_.id)
+                    {
+                        xcdr1_end_long_member_header(current_state.next_member_id_, member_serialized_size);
+                    }
+                    else if (AUTO_WITH_LONG_HEADER_BY_DEFAULT == current_state.header_selection_)
+                    {
+                        xcdr1_change_to_short_member_header(current_state.next_member_id_, member_serialized_size);
+                        member_origin -= 8;
+                    }
+                    break;
+                default:
+                    assert(false); // header_serialized_ must have only SHORT_HEADER or LONG_HEADER
+            }
+        }
+        origin_ = member_origin; // Don't POP(origin)
+        jump(member_serialized_size);
+    }
+
+    next_member_id_ = MEMBER_ID_INVALID;
+
+    return *this;
+}
+
+Cdr& Cdr::xcdr2_begin_serialize_member(
+        const MemberId& member_id,
+        bool is_present,
+        Cdr::state& current_state,
+        XCdrHeaderSelection header_selection)
+{
+    assert(MEMBER_ID_INVALID != member_id);
+    assert(MEMBER_ID_INVALID == next_member_id_ || member_id == next_member_id_);
+    assert(current_state == Cdr::state(*this));
+    assert(EncodingAlgorithmFlag::PLAIN_CDR2 == current_encoding_ ||
+            EncodingAlgorithmFlag::DELIMIT_CDR2 == current_encoding_ ||
+            EncodingAlgorithmFlag::PL_CDR2 == current_encoding_);
+
+    if (is_present && EncodingAlgorithmFlag::PL_CDR2 == current_encoding_)
+    {
+        if (0x10000000 <= member_id.id)
+        {
+            throw BadParamException("Cannot serialize a member identifier equal or greater than 0x10000000");
+        }
+
+        switch (header_selection)
+        {
+            case XCdrHeaderSelection::SHORT_HEADER:
+            case XCdrHeaderSelection::AUTO_WITH_SHORT_HEADER_BY_DEFAULT:
+                xcdr2_serialize_short_member_header(member_id);
+                current_state.header_serialized_ = XCdrHeaderSelection::SHORT_HEADER;
+                break;
+            case XCdrHeaderSelection::LONG_HEADER:
+            case XCdrHeaderSelection::AUTO_WITH_LONG_HEADER_BY_DEFAULT:
+                xcdr2_serialize_long_member_header(member_id);
+                current_state.header_serialized_ = XCdrHeaderSelection::LONG_HEADER;
+                break;
+        }
+        current_state.header_selection_ = header_selection;
+    }
+
+    current_state.member_size_ = is_present ? 1 : 0;
+    current_state.next_member_id_ = member_id;
+    next_member_id_ = MEMBER_ID_INVALID;
+
+    return *this;
+}
+
+Cdr& Cdr::xcdr2_end_serialize_member(
+        const Cdr::state& current_state)
+{
+    assert(MEMBER_ID_INVALID != current_state.next_member_id_);
+    assert(EncodingAlgorithmFlag::PLAIN_CDR2 == current_encoding_ ||
+            EncodingAlgorithmFlag::DELIMIT_CDR2 == current_encoding_ ||
+            EncodingAlgorithmFlag::PL_CDR2 == current_encoding_);
+
+    if (0 < current_state.member_size_ && EncodingAlgorithmFlag::PL_CDR2 == current_encoding_)
+    {
+        auto last_offset = offset_;
+        set_state(current_state);
+        make_alignment(alignment(sizeof(std::uint32_t)));
+        if (NO_SERIALIZED_MEMBER_SIZE == serialized_member_size_)
+        {
+            const std::size_t member_serialized_size = last_offset - offset_ -
+                    (current_state.header_serialized_ == XCdrHeaderSelection::SHORT_HEADER ? 4 : 8);
+            if (8 < member_serialized_size || 0xFFFFFFFFu == get_short_lc(member_serialized_size))
+            {
+                switch (current_state.header_serialized_)
+                {
+                    case XCdrHeaderSelection::SHORT_HEADER:
+                        if (AUTO_WITH_SHORT_HEADER_BY_DEFAULT == current_state.header_selection_)
+                        {
+                            xcdr2_change_to_long_member_header(current_state.next_member_id_, member_serialized_size);
+                        }
+                        else
+                        {
+                            throw BadParamException("Cannot encode XCDRv2 LongMemberHeader");
+                        }
+                        break;
+                    case XCdrHeaderSelection::LONG_HEADER:
+                        xcdr2_end_long_member_header(current_state.next_member_id_, member_serialized_size);
+                        break;
+                    default:
+                        assert(false); // header_serialized_ must have only SHORT_HEADER or LONG_HEADER
+                }
+            }
+            else
+            {
+                switch (current_state.header_serialized_)
+                {
+                    case XCdrHeaderSelection::SHORT_HEADER:
+                        xcdr2_end_short_member_header(current_state.next_member_id_, member_serialized_size);
+                        break;
+                    case XCdrHeaderSelection::LONG_HEADER:
+                        if (AUTO_WITH_LONG_HEADER_BY_DEFAULT == current_state.header_selection_)
+                        {
+                            xcdr2_change_to_short_member_header(current_state.next_member_id_, member_serialized_size);
+                        }
+                        else
+                        {
+                            xcdr2_end_long_member_header(current_state.next_member_id_, member_serialized_size);
+                        }
+                        break;
+                    default:
+                        assert(false); // header_serialized_ must have only SHORT_HEADER or LONG_HEADER
+                }
+            }
+
+            jump(member_serialized_size);
+        }
+        else
+        {
+            // Use inner type DHEADER as NEXTINT
+            switch (current_state.header_serialized_)
+            {
+                case XCdrHeaderSelection::SHORT_HEADER:
+                    if (AUTO_WITH_SHORT_HEADER_BY_DEFAULT == current_state.header_selection_)
+                    {
+                        xcdr2_end_long_member_header(current_state.next_member_id_, 0);
+                        offset_ = last_offset;
+                    }
+                    else
+                    {
+                        throw BadParamException("Cannot encode XCDRv2 LongMemberHeader");
+                    }
+                    break;
+                case XCdrHeaderSelection::LONG_HEADER:
+                    xcdr2_shrink_to_long_member_header(current_state.next_member_id_, last_offset);
+                    offset_ = last_offset;
+                    offset_ -= sizeof(std::uint32_t);
+                    break;
+                default:
+                    assert(false); // header_serialized_ must have only SHORT_HEADER or LONG_HEADER
+            }
+
+            last_data_size_ = 0;
+        }
+    }
+
+    next_member_id_ = MEMBER_ID_INVALID;
+    serialized_member_size_ = NO_SERIALIZED_MEMBER_SIZE;
+
+    return *this;
+}
+
+void Cdr::xcdr2_deserialize_member_header(
+        MemberId& member_id,
+        Cdr::state& current_state)
+{
+    std::uint32_t flags_and_member_id = 0;
+    deserialize_framing(flags_and_member_id);
+    member_id.must_understand = (flags_and_member_id & 0x80000000);
+    std::uint32_t mid = (flags_and_member_id & 0x0FFFFFFF);
+    std::uint32_t lc = (flags_and_member_id & 0x70000000) >> 28;
+
+    member_id.id = mid;
+
+    if (4 > lc)
+    {
+        switch (lc)
+        {
+            case 0:
+                current_state.member_size_ = 1;
+                break;
+            case 1:
+                current_state.member_size_ = 2;
+                break;
+            case 2:
+                current_state.member_size_ = 4;
+                break;
+            case 3:
+                current_state.member_size_ = 8;
+                break;
+            default:
+                break;
+        }
+        current_state.header_serialized_ = XCdrHeaderSelection::SHORT_HEADER;
+    }
+    else if (4 == lc)
+    {
+        std::uint32_t size = 0;
+        deserialize_framing(size);
+        current_state.member_size_ = size;
+        current_state.header_serialized_ = XCdrHeaderSelection::LONG_HEADER;
+    }
+    else
+    {
+        std::uint32_t size = 0;
+        deserialize_framing(size);
+        const std::uint32_t multiplier {5 == lc ? 1u : (6 == lc ? 4u : 8u)};
+        // The elements must be in the buffer
+        if ((end_ - offset_) / multiplier < size)
+        {
+            throw NotEnoughMemoryException(NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
+        }
+        current_state.member_size_ = 4 + (size * multiplier);
+        current_state.header_serialized_ = XCdrHeaderSelection::SHORT_HEADER; // Avoid take into account DHEADER after.
+        offset_ -= sizeof(std::uint32_t);
+    }
+}
+
+Cdr& Cdr::xcdr1_begin_serialize_type(
+        Cdr::state& current_state,
+        EncodingAlgorithmFlag type_encoding) noexcept
+{
+    assert(current_state == Cdr::state(*this));
+    assert(EncodingAlgorithmFlag::PLAIN_CDR == current_encoding_ ||
+            EncodingAlgorithmFlag::PL_CDR == current_encoding_);
+    assert(EncodingAlgorithmFlag::PLAIN_CDR == type_encoding ||
+            EncodingAlgorithmFlag::PL_CDR == type_encoding);
+    current_state.previous_encoding_ = current_encoding_;
+    current_encoding_ = type_encoding;
+    return *this;
+}
+
+Cdr& Cdr::xcdr1_end_serialize_type(
+        const Cdr::state& current_state)
+{
+    assert(EncodingAlgorithmFlag::PLAIN_CDR == current_encoding_ ||
+            EncodingAlgorithmFlag::PL_CDR == current_encoding_);
+
+    if (EncodingAlgorithmFlag::PL_CDR == current_encoding_)
+    {
+        make_alignment(alignment(4));
+        serialize(PID_SENTINEL);
+        serialize(PID_SENTINEL_LENGTH);
+    }
+
+    current_encoding_ = current_state.previous_encoding_;
+
+    return *this;
+}
+
+Cdr& Cdr::xcdr2_begin_serialize_type(
+        Cdr::state& current_state,
+        EncodingAlgorithmFlag type_encoding)
+{
+    assert(current_state == Cdr::state(*this));
+    assert(EncodingAlgorithmFlag::PLAIN_CDR2 == current_encoding_ ||
+            EncodingAlgorithmFlag::DELIMIT_CDR2 == current_encoding_ ||
+            EncodingAlgorithmFlag::PL_CDR2 == current_encoding_);
+    assert(EncodingAlgorithmFlag::PLAIN_CDR2 == type_encoding ||
+            EncodingAlgorithmFlag::DELIMIT_CDR2 == type_encoding ||
+            EncodingAlgorithmFlag::PL_CDR2 == type_encoding);
+    if (EncodingAlgorithmFlag::PLAIN_CDR2 != type_encoding)
+    {
+        std::uint32_t dheader {0};
+        serialize(dheader);
+    }
+    serialized_member_size_ = NO_SERIALIZED_MEMBER_SIZE; // Avoid error when serializing arrays, sequences, etc..
+    current_state.previous_encoding_ = current_encoding_;
+    current_encoding_ = type_encoding;
+    return *this;
+}
+
+Cdr& Cdr::xcdr2_end_serialize_type(
+        const Cdr::state& current_state)
+{
+    assert(EncodingAlgorithmFlag::PLAIN_CDR2 == current_encoding_ ||
+            EncodingAlgorithmFlag::DELIMIT_CDR2 == current_encoding_ ||
+            EncodingAlgorithmFlag::PL_CDR2 == current_encoding_);
+    if (EncodingAlgorithmFlag::PLAIN_CDR2 != current_encoding_)
+    {
+        auto last_offset = offset_;
+        set_state(current_state);
+        const std::size_t member_serialized_size = last_offset - offset_ /*DHEADER ->*/ - 4 - alignment(4);
+        serialize(static_cast<std::uint32_t>(member_serialized_size));
+        jump(member_serialized_size);
+        serialized_member_size_ = SERIALIZED_MEMBER_SIZE;
+    }
+    current_encoding_ = current_state.previous_encoding_;
+    return *this;
+}
+
+Cdr& Cdr::xcdr1_deserialize_type(
+        EncodingAlgorithmFlag type_encoding,
+        std::function<bool (Cdr&, const MemberId&)> functor)
+{
+    assert(EncodingAlgorithmFlag::PLAIN_CDR == type_encoding ||
+            EncodingAlgorithmFlag::PL_CDR == type_encoding);
+    Cdr::state current_state(*this);
+    current_encoding_ = type_encoding;
+
+    if (EncodingAlgorithmFlag::PL_CDR == current_encoding_)
+    {
+        while (xcdr1_deserialize_member_header(next_member_id_, current_state))
+        {
+            auto prev_offset = offset_;
+            bool deser_value = functor(*this, next_member_id_);
+
+            if (!deser_value)
+            {
+                if (next_member_id_.must_understand)
+                {
+                    throw BadParamException("Cannot deserialize a member with flag must_understand");
+                }
+                else
+                {
+                    if (!skip(current_state.member_size_))
+                    {
+                        throw NotEnoughMemoryException(NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
+                    }
+                }
+            }
+
+            std::size_t member_size {current_state.member_size_};
+            std::size_t diff {offset_ - prev_offset};
+            if (member_size < diff)
+            {
+                throw exception::BadParamException(
+                          "Member size provided by member header is lower than real decoded member size");
+            }
+
+            // Skip unused bytes, which must be in the buffer
+            if (!skip(member_size - diff))
+            {
+                throw NotEnoughMemoryException(NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
+            }
+        }
+    }
+    else
+    {
+        next_member_id_ = MemberId(0);
+
+        while (offset_ != end_ && functor(*this, next_member_id_))
+        {
+            ++next_member_id_.id;
+        }
+    }
+
+    next_member_id_ = current_state.next_member_id_;
+    current_encoding_ = current_state.previous_encoding_;
+
+    return *this;
+}
+
+Cdr& Cdr::xcdr2_deserialize_type(
+        EncodingAlgorithmFlag type_encoding,
+        std::function<bool (Cdr&, const MemberId&)> functor)
+{
+    assert(EncodingAlgorithmFlag::PLAIN_CDR2 == type_encoding ||
+            EncodingAlgorithmFlag::DELIMIT_CDR2 == type_encoding ||
+            EncodingAlgorithmFlag::PL_CDR2 == type_encoding);
+
+
+    if (EncodingAlgorithmFlag::PLAIN_CDR2 != type_encoding)
+    {
+        std::uint32_t dheader {0};
+        deserialize_framing(dheader);
+
+        Cdr::state current_state(*this);
+        current_encoding_ = type_encoding;
+
+        if (EncodingAlgorithmFlag::PL_CDR2 == current_encoding_)
+        {
+            while (offset_ - current_state.offset_ != dheader)
+            {
+                if (offset_ - current_state.offset_ > dheader)
+                {
+                    throw BadParamException("Member size greater than size specified by DHEADER");
+                }
+
+                auto offset = offset_;
+
+                xcdr2_deserialize_member_header(next_member_id_, current_state);
+                bool deser_value = functor(*this, next_member_id_);
+                if (!deser_value)
+                {
+                    if (next_member_id_.must_understand)
+                    {
+                        throw BadParamException("Cannot deserialize a member with flag must_understand");
+                    }
+                    else
+                    {
+                        if (!skip(current_state.member_size_))
+                        {
+                            throw NotEnoughMemoryException(NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
+                        }
+                    }
+                }
+
+                if (!(0 == current_state.member_size_ &&
+                        0 == offset_ - offset) &&
+                        !(0 < current_state.member_size_ &&
+                        current_state.member_size_ == offset_ - offset -
+                        alignment_on_state(current_state.origin_, offset, sizeof(std::uint32_t)) -
+                        (XCdrHeaderSelection::SHORT_HEADER == current_state.header_serialized_ ? 4 : 8)))
+                {
+                    throw BadParamException(
+                              "Member size provided by member header is not equal to the real decoded size");
+                }
+            }
+
+            next_member_id_ = current_state.next_member_id_;
+        }
+        else
+        {
+            next_member_id_ = MemberId(0);
+
+            while (offset_ - current_state.offset_ < dheader && functor(*this, next_member_id_))
+            {
+                ++next_member_id_.id;
+            }
+            if (offset_ - current_state.offset_ > dheader)
+            {
+                throw BadParamException("Member size greater than size specified by DHEADER");
+            }
+            std::size_t jump_size = dheader - (offset_ - current_state.offset_);
+            if (!skip(jump_size))
+            {
+                throw NotEnoughMemoryException(NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
+            }
+
+            next_member_id_ = current_state.next_member_id_;
+        }
+
+        current_encoding_ = current_state.previous_encoding_;
+    }
+    else
+    {
+        Cdr::state current_state(*this);
+        current_encoding_ = type_encoding;
+        next_member_id_ = MemberId(0);
+
+        while (offset_ != end_ && functor(*this, next_member_id_))
+        {
+            ++next_member_id_.id;
+        }
+
+        next_member_id_ = current_state.next_member_id_;
+        current_encoding_ = current_state.previous_encoding_;
+    }
+
+    return *this;
+}
+
+Cdr& Cdr::cdr_begin_serialize_member(
+        const MemberId&,
+        bool,
+        Cdr::state&,
+        XCdrHeaderSelection )
+{
+    next_member_id_ = MEMBER_ID_INVALID;
+    return *this;
+}
+
+Cdr& Cdr::cdr_end_serialize_member(
+        const Cdr::state&)
+{
+    next_member_id_ = MEMBER_ID_INVALID;
+    return *this;
+}
+
+Cdr& Cdr::cdr_begin_serialize_type(
+        Cdr::state& current_state,
+        EncodingAlgorithmFlag type_encoding)
+{
+    static_cast<void>(type_encoding);
+    assert(EncodingAlgorithmFlag::PLAIN_CDR == type_encoding);
+    current_state.previous_encoding_ = current_encoding_;
+    current_encoding_ = type_encoding;
+    return *this;
+}
+
+Cdr& Cdr::cdr_end_serialize_type(
+        const Cdr::state& current_state)
+{
+    current_encoding_ = current_state.previous_encoding_;
+    return *this;
+}
+
+Cdr& Cdr::cdr_deserialize_type(
+        EncodingAlgorithmFlag type_encoding,
+        std::function<bool (Cdr&, const MemberId&)> functor)
+{
+    static_cast<void>(type_encoding);
+    assert(EncodingAlgorithmFlag::PLAIN_CDR == type_encoding);
+
+    Cdr::state current_state(*this);
+    next_member_id_ = MemberId(0);
+
+    while (offset_ != end_ && functor(*this, next_member_id_))
+    {
+        ++next_member_id_.id;
+    }
+
+    next_member_id_ = current_state.next_member_id_;
+    return *this;
+}
+
+Cdr::state Cdr::allocate_xcdrv2_dheader()
+{
+    Cdr::state dheader_state(*this);
+
+    if (CdrVersion::XCDRv2 == cdr_version_)
+    {
+        // Serialize DHEADER
+        std::uint32_t dheader {0};
+        serialize(dheader);
+    }
+
+    return dheader_state;
+}
+
+void Cdr::set_xcdrv2_dheader(
+        const Cdr::state& dheader_state)
+{
+    if (CdrVersion::XCDRv2 == cdr_version_)
+    {
+        auto offset = offset_;
+        Cdr::state state_after(*this);
+        set_state(dheader_state);
+        std::size_t dheader = offset - offset_ - (4 + alignment(sizeof(std::uint32_t)));    /* DHEADER */
+        serialize(static_cast<std::uint32_t>(dheader));
+        set_state(state_after);
+        serialized_member_size_ = SERIALIZED_MEMBER_SIZE;
+    }
+}
+
+} // namespace fastcdr
+} // namespace eprosima
+>>>>>>> 32b927b (Serialize the padding of an x87 long double as zeros (#395))

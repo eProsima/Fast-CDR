@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#include <cfloat>
 #include <cstring>
 #include <limits>
 #include <memory>
@@ -36,6 +37,25 @@ constexpr std::uint16_t PID_EXTENDED_LENGTH = 0x8;
 constexpr std::uint16_t PID_SENTINEL = 0x3F02;
 constexpr std::uint16_t PID_SENTINEL_LENGTH = 0x0;
 constexpr std::uint16_t PID_IGNORE = 0x3F03;
+
+#if !(FASTCDR_HAVE_FLOAT128 && FASTCDR_SIZEOF_LONG_DOUBLE < 16) && FASTCDR_SIZEOF_LONG_DOUBLE == 16 && \
+    LDBL_MANT_DIG == 64
+// The long double is the x87 80-bit extended precision format stored in 16 bytes (x86 and x86-64). Only its first 10
+// bytes hold the value. The other 6 are padding with indeterminate contents, so two equal values could be serialized
+// differently and get different key hashes. They are serialized as zeros.
+#define FASTCDR_LONG_DOUBLE_HAS_PADDING 1
+
+static void copy_long_double_value(
+        const long double& value,
+        char (& buffer)[16])
+{
+    std::memset(buffer, 0, sizeof(buffer));
+    std::memcpy(buffer, &value, 10);
+}
+
+#else
+#define FASTCDR_LONG_DOUBLE_HAS_PADDING 0
+#endif // !(FASTCDR_HAVE_FLOAT128 && FASTCDR_SIZEOF_LONG_DOUBLE < 16) && FASTCDR_SIZEOF_LONG_DOUBLE == 16 && ...
 
 constexpr uint8_t operator ""_8u(
         unsigned long long int value)
@@ -783,6 +803,10 @@ Cdr& Cdr::serialize(
 #if FASTCDR_HAVE_FLOAT128 && FASTCDR_SIZEOF_LONG_DOUBLE < 16
             __float128 tmp = ldouble_t;
             const char* dst = reinterpret_cast<const char*>(&tmp);
+#elif FASTCDR_LONG_DOUBLE_HAS_PADDING
+            char tmp[16];
+            copy_long_double_value(ldouble_t, tmp);
+            const char* dst = tmp;
 #else
             const char* dst = reinterpret_cast<const char*>(&ldouble_t);
 #endif // FASTCDR_HAVE_FLOAT128 && FASTCDR_SIZEOF_LONG_DOUBLE < 16
@@ -838,7 +862,12 @@ Cdr& Cdr::serialize(
             offset_ << static_cast<long double>(0);
             offset_ += sizeof(ldouble_t);
 #endif // FASTCDR_SIZEOF_LONG_DOUBLE == 8
-#if FASTCDR_SIZEOF_LONG_DOUBLE == 8 || FASTCDR_SIZEOF_LONG_DOUBLE == 16
+#if FASTCDR_LONG_DOUBLE_HAS_PADDING
+            char tmp[16];
+            copy_long_double_value(ldouble_t, tmp);
+            offset_.memcopy(tmp, sizeof(tmp));
+            offset_ += sizeof(tmp);
+#elif FASTCDR_SIZEOF_LONG_DOUBLE == 8 || FASTCDR_SIZEOF_LONG_DOUBLE == 16
             offset_ << ldouble_t;
             offset_ += sizeof(ldouble_t);
 #else
@@ -1284,6 +1313,24 @@ Cdr& Cdr::serialize_array(
                 __float128 tmp = *ldouble_t;
                 offset_ << tmp;
                 offset_ += 16;
+            }
+        }
+#elif FASTCDR_LONG_DOUBLE_HAS_PADDING
+        for (std::size_t i = 0; i < num_elements; ++i)
+        {
+            char tmp[16];
+            copy_long_double_value(ldouble_t[i], tmp);
+            if (swap_bytes_)
+            {
+                for (std::size_t byte = sizeof(tmp); byte > 0; --byte)
+                {
+                    offset_++ << tmp[byte - 1];
+                }
+            }
+            else
+            {
+                offset_.memcopy(tmp, sizeof(tmp));
+                offset_ += sizeof(tmp);
             }
         }
 #else
@@ -2672,7 +2719,8 @@ bool Cdr::xcdr1_deserialize_member_header(
                 throw NotEnoughMemoryException(NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
             }
         }
-    } while (PID_IGNORE == id);
+    }
+    while (PID_IGNORE == id);
 
     if (PID_EXTENDED > id)
     {

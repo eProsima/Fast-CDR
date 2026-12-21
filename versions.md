@@ -1,3 +1,5 @@
+# v2.6.0
+
 # v2.5.0
 
 * Add FASTCDR_DISABLE_WSTRINGS CMake option to leave out the wide character and string API

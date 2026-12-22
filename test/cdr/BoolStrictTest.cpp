@@ -14,7 +14,6 @@
 
 #include <cstddef>
 #include <fastcdr/Cdr.h>
-#include <fastcdr/FastCdr.h>
 
 #include <gtest/gtest.h>
 
@@ -254,109 +253,4 @@ TEST(CDRBoolStrictTests, SequenceBooleanTruthy)
         EXPECT_ARRAY_EQ(output_value, expected_array_value, seq_len);
         free(output_value);
     }
-}
-
-TEST(FastCDRBoolStrictTests, BooleanTruthy)
-{
-    bool bool_t{make_bool_truthy()};
-
-    char buffer[BUFFER_LENGTH];
-
-    FastBuffer cdrbuffer(buffer, BUFFER_LENGTH);
-    FastCdr cdr_ser(cdrbuffer);
-
-    EXPECT_NO_THROW({ cdr_ser << bool_t; });
-
-    FastCdr cdr_des(cdrbuffer);
-
-    bool output_value{};
-
-    EXPECT_NO_THROW({ cdr_des >> output_value; });
-
-    EXPECT_EQ(output_value, expected_bool_value);
-}
-
-TEST(FastCDRBoolStrictTests, STDArrayBooleanTruthy)
-{
-    std::array<bool, N_ARR_ELEMENTS> bool_array_t{make_bool_std_array_truthy()};
-
-    char buffer[BUFFER_LENGTH];
-
-    FastBuffer cdrbuffer(buffer, BUFFER_LENGTH);
-    FastCdr cdr_ser(cdrbuffer);
-
-    EXPECT_NO_THROW({ cdr_ser << bool_array_t; });
-
-    FastCdr cdr_des(cdrbuffer);
-
-    std::array<bool, N_ARR_ELEMENTS> bool_array_value;
-
-    EXPECT_NO_THROW({ cdr_des >> bool_array_value; });
-
-    EXPECT_EQ(bool_array_value, expected_std_array_value);
-}
-
-TEST(FastCDRBoolStrictTests, ArrayBooleanTruthy)
-{
-    bool bool_array_t[N_ARR_ELEMENTS]{};
-    make_bool_array_truthy(bool_array_t, N_ARR_ELEMENTS);
-
-    char buffer[BUFFER_LENGTH];
-
-    FastBuffer cdrbuffer(buffer, BUFFER_LENGTH);
-    FastCdr cdr_ser(cdrbuffer);
-
-    EXPECT_NO_THROW({ cdr_ser.serialize_array(bool_array_t, N_ARR_ELEMENTS); });
-
-    FastCdr cdr_des(cdrbuffer);
-
-    bool bool_array_value[N_ARR_ELEMENTS];
-
-    EXPECT_NO_THROW({ cdr_des.deserialize_array(bool_array_value, N_ARR_ELEMENTS); });
-
-    EXPECT_ARRAY_EQ(bool_array_value, expected_array_value, N_ARR_ELEMENTS);
-}
-
-TEST(FastCDRBoolStrictTests, STDVectorBooleanTruthy)
-{
-    std::vector<bool> bool_vector_t{make_bool_std_vector_truthy()};
-
-    char buffer[BUFFER_LENGTH];
-
-    FastBuffer cdrbuffer(buffer, BUFFER_LENGTH);
-    FastCdr cdr_ser(cdrbuffer);
-
-    EXPECT_NO_THROW({ cdr_ser << bool_vector_t; });
-
-    FastCdr cdr_des(cdrbuffer);
-
-    std::vector<bool> bool_vector_value;
-
-    EXPECT_NO_THROW({ cdr_des >> bool_vector_value; });
-
-    EXPECT_EQ(bool_vector_value, expected_std_vector_value);
-}
-
-TEST(FastCDRBoolStrictTests, SequenceBooleanTruthy)
-{
-    bool bool_array_t[N_ARR_ELEMENTS]{};
-    make_bool_array_truthy(bool_array_t, N_ARR_ELEMENTS);
-
-    char buffer[BUFFER_LENGTH];
-
-    FastBuffer cdrbuffer(buffer, BUFFER_LENGTH);
-    FastCdr cdr_ser(cdrbuffer);
-
-    EXPECT_NO_THROW(cdr_ser.serialize_sequence(bool_array_t, N_ARR_ELEMENTS));
-
-    bool * output_value{nullptr};
-    size_t seq_len{0};
-
-    FastCdr cdr_des(cdrbuffer);
-
-    EXPECT_NO_THROW(cdr_des.deserialize_sequence(output_value, seq_len));
-    EXPECT_EQ(seq_len, N_ARR_ELEMENTS);
-    EXPECT_ARRAY_EQ(output_value, expected_array_value, seq_len);
-
-    free(output_value);
 }

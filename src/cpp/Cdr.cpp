@@ -12,6 +12,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#include <cfloat>
+#include <cstring>
+
 #include <fastcdr/Cdr.h>
 #include <fastcdr/exceptions/BadParamException.h>
 
@@ -25,6 +28,25 @@ const Cdr::Endianness Cdr::DEFAULT_ENDIAN = LITTLE_ENDIANNESS;
 #endif // if FASTCDR_IS_BIG_ENDIAN_TARGET
 
 CONSTEXPR size_t ALIGNMENT_LONG_DOUBLE = 8;
+
+#if !(FASTCDR_HAVE_FLOAT128 && FASTCDR_SIZEOF_LONG_DOUBLE < 16) && FASTCDR_SIZEOF_LONG_DOUBLE == 16 && \
+    LDBL_MANT_DIG == 64
+// The long double is the x87 80-bit extended precision format stored in 16 bytes (x86 and x86-64). Only its first 10
+// bytes hold the value. The other 6 are padding with indeterminate contents, so two equal values could be serialized
+// differently and get different key hashes. They are serialized as zeros.
+#define FASTCDR_LONG_DOUBLE_HAS_PADDING 1
+
+static void copy_long_double_value(
+        const long double& value,
+        char (& buffer)[16])
+{
+    std::memset(buffer, 0, sizeof(buffer));
+    std::memcpy(buffer, &value, 10);
+}
+
+#else
+#define FASTCDR_LONG_DOUBLE_HAS_PADDING 0
+#endif // !(FASTCDR_HAVE_FLOAT128 && FASTCDR_SIZEOF_LONG_DOUBLE < 16) && FASTCDR_SIZEOF_LONG_DOUBLE == 16 && ...
 
 Cdr::state::state(
         const Cdr& cdr)
@@ -630,6 +652,10 @@ Cdr& Cdr::serialize(
 #if FASTCDR_HAVE_FLOAT128 && FASTCDR_SIZEOF_LONG_DOUBLE < 16
             __float128 tmp = ldouble_t;
             const char* dst = reinterpret_cast<const char*>(&tmp);
+#elif FASTCDR_LONG_DOUBLE_HAS_PADDING
+            char tmp[16];
+            copy_long_double_value(ldouble_t, tmp);
+            const char* dst = tmp;
 #else
             const char* dst = reinterpret_cast<const char*>(&ldouble_t);
 #endif // FASTCDR_HAVE_FLOAT128 && FASTCDR_SIZEOF_LONG_DOUBLE < 16
@@ -685,7 +711,12 @@ Cdr& Cdr::serialize(
             m_currentPosition << static_cast<long double>(0);
             m_currentPosition += sizeof(ldouble_t);
 #endif // FASTCDR_SIZEOF_LONG_DOUBLE == 8
-#if FASTCDR_SIZEOF_LONG_DOUBLE == 8 || FASTCDR_SIZEOF_LONG_DOUBLE == 16
+#if FASTCDR_LONG_DOUBLE_HAS_PADDING
+            char tmp[16];
+            copy_long_double_value(ldouble_t, tmp);
+            m_currentPosition.memcopy(tmp, sizeof(tmp));
+            m_currentPosition += sizeof(tmp);
+#elif FASTCDR_SIZEOF_LONG_DOUBLE == 8 || FASTCDR_SIZEOF_LONG_DOUBLE == 16
             m_currentPosition << ldouble_t;
             m_currentPosition += sizeof(ldouble_t);
 #else
@@ -1430,6 +1461,24 @@ Cdr& Cdr::serializeArray(
                 __float128 tmp = *ldouble_t;
                 m_currentPosition << tmp;
                 m_currentPosition += 16;
+            }
+        }
+#elif FASTCDR_LONG_DOUBLE_HAS_PADDING
+        for (size_t i = 0; i < numElements; ++i)
+        {
+            char tmp[16];
+            copy_long_double_value(ldouble_t[i], tmp);
+            if (m_swapBytes)
+            {
+                for (size_t byte = sizeof(tmp); byte > 0; --byte)
+                {
+                    m_currentPosition++ << tmp[byte - 1];
+                }
+            }
+            else
+            {
+                m_currentPosition.memcopy(tmp, sizeof(tmp));
+                m_currentPosition += sizeof(tmp);
             }
         }
 #else

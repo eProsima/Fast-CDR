@@ -1015,6 +1015,10 @@ public:
             std::size_t& current_alignment)
     {
         static_cast<void>(data);
+        if (num_elements == 0)
+        {
+            return 0;
+        }
         std::size_t calculated_size {num_elements* 8 + alignment(current_alignment, align64_)};
         current_alignment += calculated_size;
         return calculated_size;
@@ -1034,6 +1038,10 @@ public:
             std::size_t& current_alignment)
     {
         static_cast<void>(data);
+        if (num_elements == 0)
+        {
+            return 0;
+        }
         std::size_t calculated_size {num_elements* 8 + alignment(current_alignment, align64_)};
         current_alignment += calculated_size;
         return calculated_size;
@@ -1072,6 +1080,10 @@ public:
             std::size_t& current_alignment)
     {
         static_cast<void>(data);
+        if (num_elements == 0)
+        {
+            return 0;
+        }
         std::size_t calculated_size {num_elements* 8 + alignment(current_alignment, align64_)};
         current_alignment += calculated_size;
         return calculated_size;
@@ -1091,6 +1103,10 @@ public:
             std::size_t& current_alignment)
     {
         static_cast<void>(data);
+        if (num_elements == 0)
+        {
+            return 0;
+        }
         std::size_t calculated_size {num_elements* 16 + alignment(current_alignment, align64_)};
         current_alignment += calculated_size;
         return calculated_size;
